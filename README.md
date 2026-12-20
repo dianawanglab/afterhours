@@ -1,7 +1,7 @@
 # 小馆 After Hours
 
-**LLM NPC 记忆研究：受人脑记忆启发的分层记忆，加上一套能对比前后的评估。**
-*Layered, brain-inspired memory for LLM-driven NPCs, with an evaluation harness to measure each layer.*
+**LLM NPC 记忆研究：受人脑记忆启发的分层记忆——工作记忆、长时记忆、检索、反思。**
+*Brain-inspired layered memory for LLM NPCs: working memory, long-term memory, retrieval, and reflection.*
 
 深夜小餐馆，玩家是新来的老板，常客阿梅每晚来吃饭。研究的问题是：**怎样让 NPC 记得住、记得对、而且像人一样记？**
 这是暑假项目「回声列车（EchoTransit）」的重置版：第一版只留最后 6 条对话，NPC 三个来回以前的事就不记得了。
@@ -24,7 +24,7 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 
 ---
 
-## 从哪看起（给第一次来的人）
+## 从哪看起
 
 1. **结果**：`eval/results/` 里每个文件夹是一次考试，先看 `成绩单.md`。
    - `eval/results/1219-0216/成绩单.md`：第 1、2、3 层的对比。
