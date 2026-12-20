@@ -47,7 +47,26 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 
 ## 运行
 
-key 放在本文件夹的 `.env` 里（不会传到 GitHub）。
+需要两个 key，放在本文件夹的 `.env` 里（`.env` 不会传到 GitHub，要自己新建）：
+
+    DEEPSEEK_API_KEY=你的 DeepSeek key
+    OPENAI_API_KEY=你的 OpenAI key
+
+每个 key 用在哪：
+
+| 什么时候 | 做什么 | 模型（key） | 代码位置 |
+|---|---|---|---|
+| 玩的时候 | 演阿梅说话 | deepseek-flash（DeepSeek） | `main.py` |
+| 玩的时候 | 记录员：把挤出去的对话写成日记，顺手打重要度 | deepseek-flash（DeepSeek） | `diary.py` |
+| 玩的时候 | 每条日记、第 3 层起老板的每句话算向量 | text-embedding-3-small（OpenAI） | `diary.py`、`main.py` |
+| 玩的时候（第 4 层） | 打烊后反思 | deepseek-flash（DeepSeek） | `reflect.py` |
+| 只在考试时 | 裁判 1 | deepseek-flash（DeepSeek） | `eval/exam.py` 的 `JUDGES` 第 1 个 |
+| 只在考试时 | 裁判 2 | gpt-6-luna（OpenAI） | `eval/exam.py` 的 `JUDGES` 第 2 个 |
+| 只在考试时 | 重要度检查：两家各再打一遍分，和记录员比 | 两家都用 | `eval/exam.py` |
+
+玩的时候没有裁判，裁判只在 `eval/` 里考试时出现。只玩第 1 层（没有日记本）的话，只要 DeepSeek 的 key 就够了。
+
+*Setup: create a `.env` file in this folder with your own `DEEPSEEK_API_KEY` and `OPENAI_API_KEY` (OpenAI is used for embeddings and the second judge).*
 
     python3 main.py --new             # 第 3 层，清空存档，从第 1 晚开始
     python3 main.py                   # 接着上一晚往下过
