@@ -1,0 +1,130 @@
+# 第 2 层记忆：每位客人自己的「日记本」（动态经历）。
+# 被挤出最近 10 条的那一轮对话，交给「记录员」写成一条要点，存进日记本。
+# 日记本存在 saves/ 文件夹里，关掉程序也不会丢，第二晚还能读出来。
+# 第 3 层加了两样：记录员写要点时顺手打「重要度」；每条要点再算一个向量，给检索用。
+# 12 月 19 日：考试发现记录员常把「紧张」「讨厌」丢掉，所以写明要留下哪几样（像人记要点），
+# 再加上「她会留意什么」（每个角色在 npcs/ 里写 NOTICES）：不完美可以有，但要是设计出来的，不能是随机的。
+# 同一天小测又发现：规则里举的例子词（「累」）会被照抄成编造，所以心情不再举例，只说「照抄对话里那个词」；
+# 40 字是上限不是目标（先留重点，再说短）；用了他/她，代码让它重写一次。
+import json
+import os
+import re
+from pathlib import Path
+
+from llm import chat, embed
+
+# 考试（eval/exam.py）会设 AFTERHOURS_SAVES，把存档放进临时文件夹，不碰你自己的 saves/
+SAVE_DIR = Path(os.environ.get("AFTERHOURS_SAVES") or Path(__file__).parent / "saves")
+
+# 打重要度的标准：记录员写日记时打分、给旧日记补分、考试时 OpenAI 交叉检查，都用这一段，保证尺子是同一把。
+# 只定尺子的两头（1 分、10 分），中间不写数字范围：写了模型会往那个数字上靠（锚定效应），分数就拉不开了。
+# 12 月 19 日团团玩的时候发现：老板讲自己的喜好只打了 2 分，所以加了「认识这个人」那一句。
+IMPORTANCE_SCALE = """站在{name}自己的角度，这件事对她有多重要。
+1 分是完全日常的小事（比如付了饭钱），10 分是会记很久的大事（比如有人知道了她最在乎的秘密）。
+老板或别的客人讲他们自己的事，是{name}在认识这个人，比日常小事重要。具体多重要，看这件事对他们之间的关系有多大意义。"""
+
+RECORDER = """你是记录员，替{name}记日记。{name}是这样的人：{about}
+
+下面是{name}和小馆老板的一轮对话。请输出两行：
+第一行：把这一轮写成{name}日记里的一条要点。
+- 用{name}自己的口吻，「我」就是{name}。
+- 一句话，最多 40 个字。像人记事一样记要点，原话不用照抄，但对话里有的这几样一定要留下：
+  · 谁说了自己有什么心情：照抄对话里那个词，再写为什么。对话里没人说出口的心情，不要写；
+  · 关于人的事实：名字、喜欢和讨厌的、家人、宠物、经历；
+  · 约定和计划（比如「下次」「明天」）。
+- {name}会特别留意：{notices}。这一轮里有这些，要记下来。
+- 客套话、点菜和上菜的过程可以省掉。不写感想。
+- 一定要留下的都留下以后，没别的要紧事，就不用写满 40 个字。
+- 提到老板就写「老板」，不要用「他」「她」。对话里老板说的「我」，指的是老板自己。
+- 只写对话里真的有的，不要补充、不要猜。
+第二行：重要度：一个 1 到 10 的整数。""" + "\n" + IMPORTANCE_SCALE
+
+# 给旧日记补分数用：一次把很多条送去打分，省得一条调用一次
+SCORER = """{name}是这样的人：{about}
+下面是{name}日记里的几条要点，每条前面有编号。给每条打一个 1 到 10 的重要度。
+""" + IMPORTANCE_SCALE + """
+每行输出「编号：分数」，不要输出别的。"""
+
+
+class Diary:
+    def __init__(self, guest):
+        self.name = guest.NAME
+        self.about = guest.ABOUT
+        self.rewrites = []                                         # 用了他/她、被要求重写的：（重写前，重写后）
+        self.notices = getattr(guest, "NOTICES", "和自己有关的事")   # 她会留意什么：每个角色不一样
+        self.file = SAVE_DIR / f"{guest.KEY}_diary.json"
+        self.vec_file = SAVE_DIR / f"{guest.KEY}_vectors.json"   # 向量很长，单独放一个文件
+        # 每一条是一个小字典：第几晚、要点、重要度（1～10）
+        self.entries = json.loads(self.file.read_text(encoding="utf-8")) if self.file.exists() else []
+        # vectors[i] 是 entries[i] 的向量
+        self.vectors = json.loads(self.vec_file.read_text()) if self.vec_file.exists() else []
+
+    def record(self, night, round_messages):
+        """记录员：把一轮对话（玩家一句 + 客人一句）写成一条要点，顺手打重要度，存进日记本。"""
+        point, importance = self.write_point(round_messages)
+        if point is None:
+            return None, None
+        self.entries.append({"night": night, "text": point, "importance": importance})
+        self.vectors.append(embed([point])[0])
+        self.save()
+        return point, importance
+
+    def write_point(self, round_messages):
+        """只让记录员写要点、打分，不存、不算向量。记录员小测（eval/quick.py）直接用这一步。"""
+        talk = "\n".join(
+            f"{'老板' if m['role'] == 'user' else self.name}：{m['content']}" for m in round_messages)
+        messages = [{"role": "system", "content": RECORDER.format(name=self.name, about=self.about, notices=self.notices)},
+                    {"role": "user", "content": talk}]
+        point, importance, answer = self._ask_recorder(messages)
+        if point and ("他" in point or "她" in point):
+            # 规则里写了不用他/她，模型还是会漏。代码管流程：查到了就让它重写一次
+            messages += [{"role": "assistant", "content": answer},
+                         {"role": "user", "content": "这条用了「他」或「她」，读的人分不清是谁。把这一句重新写一遍："
+                                                     "阿梅写「我」，老板写「老板」，别的人写名字，让每个人是谁都一看就懂，"
+                                                     "读起来要通顺。还是按两行的格式输出。"}]
+            fixed, fixed_importance, _ = self._ask_recorder(messages)
+            self.rewrites.append((point, fixed))       # 记下重写前后，小测要拿出来给人读
+            if fixed:
+                point, importance = fixed, fixed_importance or importance
+        return point, importance
+
+    def _ask_recorder(self, messages):
+        answer = chat(messages, temperature=0.3, who="记录员")
+        lines = [line.strip() for line in answer.splitlines() if line.strip()]
+        if not lines:
+            return None, None, answer
+        point = re.sub(r"^第一行[:：]\s*", "", lines[0])
+        same_line = re.search(r"\s*重要度[:：]?\s*(\d+)\s*$", point)   # 模型偶尔把分数写在同一行
+        if same_line:
+            point = point[:same_line.start()]
+        # 分数在第二行；写在同一行的，就用同一行的（12 月 19 日修：以前这里会变成 None）
+        score = re.search(r"\d+", " ".join(lines[1:])) or (same_line and re.search(r"\d+", same_line.group(1)))
+        importance = min(10, max(1, int(score.group()))) if score else None
+        return point, importance, answer
+
+    def backfill(self):
+        """第 3 层之前记的日记没有重要度和向量，这里一次补齐。返回补了几条。"""
+        missing = [i for i, e in enumerate(self.entries) if e.get("importance") is None]
+        for _ in range(3):                      # 一次送太多条，模型会漏打几条，所以每次 10 条，漏的再补
+            todo = [i for i in missing if self.entries[i].get("importance") is None]
+            for start in range(0, len(todo), 10):
+                batch = todo[start:start + 10]
+                numbered = "\n".join(f"{i}：{self.entries[i]['text']}" for i in batch)
+                answer = chat([{"role": "system", "content": SCORER.format(name=self.name, about=self.about)},
+                               {"role": "user", "content": numbered}], temperature=0.3, max_tokens=2000, who="补分")
+                for number, score in re.findall(r"(\d+)\s*[:：]\s*(\d+)", answer):
+                    if int(number) in batch:
+                        self.entries[int(number)]["importance"] = min(10, max(1, int(score)))
+        if len(self.vectors) < len(self.entries):
+            self.vectors += embed([e["text"] for e in self.entries[len(self.vectors):]])
+        self.save()
+        return len(missing)
+
+    def save(self):
+        SAVE_DIR.mkdir(parents=True, exist_ok=True)
+        self.file.write_text(json.dumps(self.entries, ensure_ascii=False, indent=2), encoding="utf-8")
+        self.vec_file.write_text(json.dumps(self.vectors))
+
+    def as_text(self, limit=30):
+        # 第 2 层：没有检索，只拿最近 30 条，防止提示词越来越长
+        return "\n".join(f"- 第 {e['night']} 晚：{e['text']}" for e in self.entries[-limit:])

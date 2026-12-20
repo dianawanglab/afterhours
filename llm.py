@@ -1,0 +1,73 @@
+# 和模型说话的地方：把一串消息发给 deepseek-flash，拿回一句回复。
+# key 放在本文件夹的 .env 里。程序不会打印 key。
+import json
+import urllib.request
+from pathlib import Path
+
+import usage                      # 花费统计（只在考试时记）
+
+MODEL = "deepseek-flash"          # 演 NPC 的模型就是在这一行选的
+URL = "https://api.deepseek.com/chat/completions"
+ENV_FILES = [Path(__file__).parent / ".env"]
+
+
+def load_key(name="DEEPSEEK_API_KEY"):
+    for env_file in ENV_FILES:
+        if env_file.exists():
+            for line in env_file.read_text().splitlines():
+                if line.startswith(name + "="):
+                    value = line.split("=", 1)[1].strip()
+                    if value:                  # 等号后面是空的，就去下一个文件找
+                        return value
+    return None
+
+
+def chat(messages, temperature=0.6, max_tokens=800, tries=2, who="阿梅"):
+    # deepseek-flash 回答前会先「想一想」（reasoning），想的部分也算在 max_tokens 里。
+    # 偶尔会想完了却没说话（回复是空的），所以空了就再问一次。
+    for _ in range(tries):
+        reply = _call(messages, temperature, max_tokens, who)
+        if reply:
+            return reply
+    return ""
+
+
+def _call(messages, temperature, max_tokens, who):
+    key = load_key()
+    if not key:
+        raise RuntimeError("没找到 DEEPSEEK_API_KEY，请检查 .env")
+    body = json.dumps({
+        "model": MODEL,
+        "messages": messages,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+    }).encode("utf-8")
+    request = urllib.request.Request(URL, data=body, headers={
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {key}",
+    })
+    with urllib.request.urlopen(request, timeout=60) as response:
+        data = json.load(response)
+    usage.log(who, MODEL, data.get("usage"))
+    return (data["choices"][0]["message"].get("content") or "").strip()
+
+
+# ---- 第 3 层用：把一句话变成向量（一串 1536 个数），意思越像，向量离得越近 ----
+EMBED_MODEL = "text-embedding-3-small"      # DeepSeek 没有向量模型，所以这一步用 OpenAI
+EMBED_URL = "https://api.openai.com/v1/embeddings"
+
+
+def embed(texts):
+    """texts 是一串句子，返回同样多的向量。一次可以送很多句，只算一次调用。"""
+    key = load_key("OPENAI_API_KEY")
+    if not key:
+        raise RuntimeError("没找到 OPENAI_API_KEY，请检查 .env")
+    body = json.dumps({"model": EMBED_MODEL, "input": texts}).encode("utf-8")
+    request = urllib.request.Request(EMBED_URL, data=body, headers={
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {key}",
+    })
+    with urllib.request.urlopen(request, timeout=60) as response:
+        data = json.load(response)
+    usage.log("向量", EMBED_MODEL, data.get("usage"))
+    return [item["embedding"] for item in data["data"]]

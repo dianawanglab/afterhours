@@ -1,0 +1,9 @@
+# 以后如果用 git / GitHub，这些文件不会被传上去
+.env
+__pycache__/
+.github/modernize/
+# 所有叫 saves 的文件夹（包括考试时每一遍自己的临时存档）
+saves/
+# 考试每一遍的原始记录（很大，本机留着就行；成绩单和追踪 md 会传上去）
+eval/results/*/runs/
+.DS_Store

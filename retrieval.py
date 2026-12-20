@@ -1,0 +1,55 @@
+# 第 3 层记忆：检索三件套。日记本可以无限长，每次只挑最该想起的几条发给模型。
+# 每条日记打三个分，都在 0～1 之间，加起来就是总分：
+#   新近度：越近越高。今晚 = 1，每隔一晚乘一次 DECAY。
+#   重要度：记录员打的 1～10 分，除以 10。
+#   相关度：和老板刚说的话意思有多像。过了门槛才算，过得越多分越高。
+# 参数都在下面，试玩后可以直接改数字（设计方案「第 3 层」一节写了为什么这么定）。
+import math
+
+DECAY = 0.9              # 衰减率：半衰期大约 6～7 晚
+RELEVANCE_FLOOR = 0.3    # 相关度门槛：余弦相似度低于它，就当「不相关」
+TOP_K = 8                # 每次挑几条发给模型
+
+
+def cosine(a, b):
+    """余弦相似度：两个向量方向越一致，分数越高。"""
+    dot = sum(x * y for x, y in zip(a, b))
+    return dot / math.sqrt(sum(x * x for x in a) * sum(y * y for y in b))
+
+
+def score_all(entries, vectors, query_vector, night):
+    """给每条日记打三个分。返回一串小字典，按总分从高到低排好。"""
+    raw = [cosine(query_vector, v) for v in vectors]
+    best = max(raw, default=0)
+    scored = []
+    for entry, similarity in zip(entries, raw):
+        recency = DECAY ** (night - entry["night"])
+        importance = (entry.get("importance") or 5) / 10       # 没打上分的，当成中间的 5 分
+        if best > RELEVANCE_FLOOR and similarity > RELEVANCE_FLOOR:
+            relevance = (similarity - RELEVANCE_FLOOR) / (best - RELEVANCE_FLOOR)
+        else:
+            relevance = 0.0                                     # 没过门槛：不靠相关度挑
+        scored.append({"entry": entry, "recency": recency, "importance": importance,
+                       "relevance": relevance, "similarity": similarity,
+                       "total": recency + importance + relevance})
+    return sorted(scored, key=lambda s: s["total"], reverse=True)
+
+
+def pick(entries, vectors, query_vector, night, k=TOP_K):
+    """挑总分最高的 k 条，再按发生的先后排好，读起来像回忆，不像排行榜。"""
+    top = score_all(entries, vectors, query_vector, night)[:k]
+    order = {id(e): i for i, e in enumerate(entries)}
+    return sorted(top, key=lambda s: order[id(s["entry"])])
+
+
+def as_text(picked):
+    return "\n".join(f"- 第 {s['entry']['night']} 晚：{s['entry']['text']}" for s in picked)
+
+
+def as_table(picked):
+    """--show 用：把每条的三个分数也打印出来，方便检查为什么挑了它。"""
+    lines = ["    总分  新近  重要  相关  日记"]
+    for s in sorted(picked, key=lambda s: s["total"], reverse=True):
+        lines.append(f"    {s['total']:.2f}  {s['recency']:.2f}  {s['importance']:.2f}  "
+                     f"{s['relevance']:.2f}  第 {s['entry']['night']} 晚：{s['entry']['text']}")
+    return "\n".join(lines)

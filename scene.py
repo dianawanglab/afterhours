@@ -1,0 +1,139 @@
+# 第 2 层记忆：场景记忆（店里的「公告板」）。
+# 只有代码会写它，模型只读，所以永远只有一个版本。
+# demo v1 只有阿梅一位客人，所以先只记三件事：今天是第几晚、每位客人哪几晚来过、今晚的菜单。
+# 以后客人多了，再给每件事标上「谁在场」（设计方案「还在讨论」最后一条）。
+# 12 月 19 日加了第四件：桌上有什么（空间记忆）。老板输入「上菜」，代码把菜写到桌上，
+# 阿梅只能吃喝桌上有的东西。以前没点汤却「把汤喝了」，就是因为没人记得桌上到底有什么。
+# 桌子是每位客人一块（团团提的）：以后客人多了，每个人面前的东西不一样，各看各的。
+# 吃完：阿梅自己决定哪一句说吃完（在回复末尾写〔吃完：菜名〕），代码检查了才记；
+# 代码管时间：上桌 3 轮以后提示「吃了一阵了」，6 轮还没吃完就直接记成吃完（保底）。
+import json
+import re
+
+from diary import SAVE_DIR
+from menu import menu_text
+
+SAVE_FILE = SAVE_DIR / "scene.json"      # 和日记本放在同一个存档文件夹
+EATING_HINT = 3       # 上桌几轮以后，提示「吃了一阵了」
+EATING_DONE = 6       # 上桌几轮以后还没说吃完，代码直接记成吃完（默认值；角色可以在人设文件里写自己的 EATING_DONE）
+FINISH_TAG = re.compile(r"\s*〔吃完[:：]\s*([^〕]+)〕")     # 阿梅写给代码看的标记，老板看不到
+
+
+class Scene:
+    def __init__(self, fresh=False):
+        # fresh=True：不读存档，从第 0 晚开始（第 1 层对比用，也不会存档）
+        self.fresh = fresh
+        if SAVE_FILE.exists() and not fresh:
+            data = json.loads(SAVE_FILE.read_text(encoding="utf-8"))
+        else:
+            data = {"night": 0, "visits": {}}
+        self.night = data["night"]        # 新老板开张以来的第几晚
+        self.visits = data["visits"]      # 比如 {"amei": [1, 2]}：阿梅第 1、2 晚来过
+        # 今晚每位客人面前那块桌上有的菜，每人一块，互不相干。比如
+        # {"amei": [{"菜": "水煮牛肉", "上桌": 2, "吃完": False}]}：第 2 轮上的桌，还没吃完
+        table = data.get("table", {})
+        self.table = {k: [d if isinstance(d, dict) else {"菜": d, "上桌": 0, "吃完": False} for d in v]
+                      for k, v in table.items()} if isinstance(table, dict) else {}
+        self.round = data.get("round", 0)     # 今晚老板说到第几句了（算吃了多久用）
+
+    def start_night(self, guests):
+        """开张：晚数 +1，记下今晚来了谁。"""
+        self.night += 1
+        self.table = {}                   # 新的一晚，桌子都是空的
+        self.round = 0
+        for guest in guests:
+            self.visits.setdefault(guest.KEY, []).append(self.night)
+        self.save()
+
+    def save(self):
+        if self.fresh:
+            return
+        SAVE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        SAVE_FILE.write_text(json.dumps({"night": self.night, "visits": self.visits, "table": self.table,
+                                         "round": self.round},
+                                        ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def tick(self):
+        """老板每说一句，过一轮。上桌太久还没吃完的，代码直接记成吃完（保底）。返回这一轮被保底吃完的菜。"""
+        self.round += 1
+        done = []
+        for key, dishes in self.table.items():
+            for d in dishes:
+                if not d["吃完"] and self.round - d["上桌"] >= d.get("保底", EATING_DONE):
+                    d["吃完"] = True
+                    done.append((key, d["菜"]))
+        self.save()
+        return done
+
+    def serve(self, guest, dishes):
+        """上菜：只有代码会往桌上放东西。放在这位客人面前。"""
+        mine = self.table.setdefault(guest.KEY, [])
+        for dish in dishes:
+            if dish not in self.table_of(guest):
+                mine.append({"菜": dish, "上桌": self.round + 1, "吃完": False,   # 端上桌这一轮算第 0 轮
+                             "保底": getattr(guest, "EATING_DONE", EATING_DONE)})
+        self.save()
+
+    def table_of(self, guest):
+        """这位客人桌上有过的菜名（吃完的也算，免得同一道又上一次）。"""
+        return [d["菜"] for d in self.table.get(guest.KEY, [])]
+
+    def finish(self, guest, dish):
+        """阿梅说吃完了：代码检查过才记。返回 None 表示记上了，否则返回为什么没记。"""
+        found = next((d for d in self.table.get(guest.KEY, []) if d["菜"] == dish), None)
+        if not found:
+            return "桌上没有这道"
+        if found["吃完"]:
+            return "已经吃完过了"
+        if self.round - found["上桌"] < 1:
+            return "刚端上来，还没开始吃"
+        found["吃完"] = True
+        self.save()
+        return None
+
+    def take_tags(self, guest, reply):
+        """从阿梅的回复里取出〔吃完：……〕标记，交给 finish 检查。返回（去掉标记的回复，[(菜, 没记上的原因或 None)]）。"""
+        results = []
+        for name in FINISH_TAG.findall(reply):
+            for dish in re.split(r"[、，,\s]+", name.strip()):
+                if dish and dish not in ("无", "没有"):      # 12-19 考试里出现过〔吃完：无〕
+                    results.append((dish, self.finish(guest, dish)))
+        return FINISH_TAG.sub("", reply).strip(), results
+
+    def text_for(self, guest, tonight):
+        """拼给这位客人看的那一段「店里的情况」。"""
+        lines = [f"今晚是新老板接手小馆的第 {self.night} 晚。"]
+        nights = self.visits.get(guest.KEY, [])
+        if len(nights) <= 1:
+            lines.append("今晚是你第一次见到新老板。")
+        else:
+            lines.append(f"这是你第 {len(nights)} 次见到新老板，上一次是第 {nights[-2]} 晚。")
+
+        lines.append(f"\n今晚的菜单：\n{menu_text(tonight)}")
+        all_tonight = [d for items in tonight.values() for d in items]
+        has = [d for d in guest.LIKES if d in all_tonight]          # 喜欢的菜里，今晚有的
+        missing = [d for d in guest.LIKES if d not in all_tonight]  # 今晚没有的
+        if has:
+            lines.append(f"你喜欢的菜里，今晚有：{'、'.join(has)}。")
+        if missing:
+            lines.append(f"今晚没有：{'、'.join(missing)}，做不了，不要点，最多随口说一句想吃。")
+        lines.append("只能从上面的菜单里点。")
+        lines.append("价钱都写在菜单上。结账照菜单算，不用问老板多少钱。")
+        return "\n".join(lines)
+
+    def table_now(self, guest):
+        """「此刻你面前的桌上」：每一轮放在发给模型的最后面，离老板那句话最近。
+        12-19 考试发现：桌子写在前面的【店里的情况】里，老板一说「尝尝」，她就开吃了，对话里的暗示压过了规则。
+        这一条只在阿梅说话时临时加上，不存进对话记录，记录员看不到。"""
+        mine = self.table.get(guest.KEY, [])
+        if not mine:
+            return "【此刻店里的情况，不是老板说的话】\n你面前的桌上：还什么都没有。点的菜还没上，不能吃、不能喝，也不要说已经吃到了。"
+        def state(d):
+            if d["吃完"]:
+                return "吃完了"
+            return "已上，吃了一阵了" if self.round - d["上桌"] >= EATING_HINT else "已上"
+        return ("【此刻店里的情况，不是老板说的话】\n"
+                f"你面前的桌上：{'、'.join(d['菜'] + '（' + state(d) + '）' for d in mine)}。\n"
+                "只有桌上没吃完的东西能吃、能喝。点了还没上的，不要说已经吃到、喝到了；吃完了的，就没有了。\n"
+                "你把桌上哪样吃完、喝完的时候，在这次回复的最后另起一行写〔吃完：菜名〕。"
+                "这一行是给店里记账用的，老板看不到。没吃完就不写。什么时候吃完你自己定，按你平时吃饭的速度。")
