@@ -20,18 +20,20 @@
 
 **2. 填 key**：运行下面这句，再打开 `.env`，填上自己的 DeepSeek 和 OpenAI key。只想先看看画面，可以跳过这一步。
 
-    cp .env.example .env
+    cp .env.example .env         # Mac
+    copy .env.example .env       # Windows
 
 **3. 开店**
 
-    python3 server.py
+    python3 server.py            # Mac
+    python server.py             # Windows（打不开就试 py server.py）
 
 **4.** 浏览器打开 <http://localhost:8900>，选「熟客的第六晚」。
 
 
 **可以试试**：问她「你之前教过我什么？」，再点调料瓶选「四味都尝」，看同一句话第 1～4 层记忆分别怎么答。
 
-*No packages to install (Python 3.9+). Clone, copy `.env.example` to `.env` and add your own DeepSeek and OpenAI keys, run `python3 server.py`, open http://localhost:8900 and pick the second save (熟客的第六晚, "a regular's sixth night"). Without keys you can still look around the demo save, but you can't chat.*
+*No packages to install (Python 3.9+). Clone, copy `.env.example` to `.env` and add your own DeepSeek and OpenAI keys, run `python3 server.py` (`python server.py` on Windows), open http://localhost:8900 and pick the second save (熟客的第六晚, "a regular's sixth night"). Without keys you can still look around the demo save, but you can't chat.*
 
 ---
 

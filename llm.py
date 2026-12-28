@@ -14,7 +14,8 @@ ENV_FILES = [Path(__file__).parent / ".env"]
 def load_key(name="DEEPSEEK_API_KEY"):
     for env_file in ENV_FILES:
         if env_file.exists():
-            for line in env_file.read_text().splitlines():
+            # 写明编码：中文 Windows 默认按 GBK 读，碰到 .env 里的中文说明会报错；-sig 是防记事本在开头加的记号
+            for line in env_file.read_text(encoding="utf-8-sig", errors="replace").splitlines():
                 if line.startswith(name + "="):
                     value = line.split("=", 1)[1].strip()
                     if value:                  # 等号后面是空的，就去下一个文件找
