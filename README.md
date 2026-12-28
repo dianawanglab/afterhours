@@ -8,6 +8,38 @@
 
 ---
 
+## 打开网页版 Quick start
+
+![小馆：阿梅坐在柜台边](docs/screenshot.png)
+
+不用装别的东西，电脑上有 Python 3.9 以上就行（在 Mac 上试过）。网页要靠自己电脑上的小后台，所以直接双击 `web/index.html` 打不开。
+
+**1. 下载**（或者点 GitHub 页面绿色的 Code → Download ZIP，解压后在终端进到那个文件夹）
+
+    git clone https://github.com/dianawanglab/afterhours.git
+    cd afterhours
+
+**2. 填 key**：运行下面这句，再打开 `.env`，填上自己的 DeepSeek 和 OpenAI key。只想先看看画面，可以跳过这一步。
+
+    cp .env.example .env
+
+**3. 开店**
+
+    python3 server.py
+
+**4.** 浏览器打开 <http://localhost:8900>，选「熟客的第六晚」。
+
+| | 没填 key | 填了 key |
+|---|---|---|
+| 看画面，翻演示存档里的日记本、灯笼、招财猫、挂历 | 可以 | 可以 |
+| 和阿梅聊天、上菜、打烊、尝四味调料 | 不行 | 可以 |
+
+**可以试试**：问她「你之前教过我什么？」，再点调料瓶选「四味都尝」，看同一句话第 1～4 层记忆分别怎么答。
+
+*No packages to install (Python 3.9+). Clone, copy `.env.example` to `.env` and add your own DeepSeek and OpenAI keys, run `python3 server.py`, open http://localhost:8900 and pick the second save (熟客的第六晚, "a regular's sixth night"). Without keys you can still look around the demo save, but you can't chat.*
+
+---
+
 ## English summary
 
 A late-night diner. You are the new owner; Amei, a regular, comes in every night. The project studies NPC memory rather than game content.
@@ -47,7 +79,7 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 
 ## 运行
 
-需要两个 key，放在本文件夹的 `.env` 里（`.env` 不会传到 GitHub，要自己新建）：
+需要两个 key，放在本文件夹的 `.env` 里（`.env` 不会传到 GitHub，照 `.env.example` 自己建一份）：
 
     DEEPSEEK_API_KEY=你的 DeepSeek key
     OPENAI_API_KEY=你的 OpenAI key
@@ -139,4 +171,6 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 | tracing.py | 追踪 |
 | usage.py | 记每次调用用了多少 token、花了多少钱 |
 | eval/ | 考试：`exam.py` 考试程序、`questions.py` 考卷、`scripts/` 长剧本、`results/` 每次的结果 |
+| .env.example | 填 key 的模板 |
+| docs/ | README 里的截图 |
 | tests/ | 手动测试用的台词 |

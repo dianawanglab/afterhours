@@ -1,5 +1,9 @@
 {
   "h-scene.s": 0.9,
   "h-scene.x": 11,
-  "h-scene.y": 11
+  "h-scene.y": 11,
+  "h-diary.s": 0.96,
+  "h-view.s": 1.06,
+  "h-diary.x": 5,
+  "h-diary.y": 7
 }
