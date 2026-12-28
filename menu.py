@@ -3,6 +3,7 @@
 # 12 月 19 日团团加的：米饭（天天有）、阳春面；绿豆糕换成鲜花饼。
 # 今晚来的每位客人，菜单上至少有 1 道他喜欢的。
 import random
+import re
 
 DISHES = {
     "饭": ["照烧鸡腿饭", "鳗鱼饭", "茶泡饭", "咖喱饭", "韩式石锅拌饭", "西班牙海鲜饭", "寿司手卷"],
@@ -49,6 +50,12 @@ def pick_tonight(guests):
 def dishes_in(text, tonight):
     """找出这句话里提到的、今晚菜单上有的菜（按菜单顺序）。上菜用。"""
     return [d for items in tonight.values() for d in items if d in text]
+
+
+def note_for(text, dish):
+    """「上菜 红烧牛肉面（不加葱）」里，这道菜后面括号里的定制备注。没有就返回空字符串。"""
+    found = re.search(re.escape(dish) + r"\s*[（(]([^）)]+)[）)]", text)
+    return found.group(1).strip() if found else ""
 
 
 def menu_text(tonight):

@@ -10,7 +10,10 @@
 # 输入「打烊」或「退出」结束这一晚，对话会存到 logs/ 文件夹。
 # 输入「上菜」：把阿梅刚才点的菜端上桌（代码从她上一句里找今晚菜单上的菜）；
 #     「上菜 水煮牛肉 手冲咖啡」：指定上哪几样。上了的菜写进场景记忆的「桌上」。
+#     「上菜 红烧牛肉面（不加葱） 热茶」：菜名后面括号里是老板的定制备注（12 月 21 日加，团团提的），
+#     阿梅看得到，打烊时代码也会记进日记本。
 import os
+import re
 import shutil
 import sys
 import time
@@ -21,12 +24,23 @@ import retrieval
 from diary import SAVE_DIR, Diary
 from llm import chat, embed
 from memory import RecentMemory
-from menu import dishes_in, menu_text, pick_tonight
+from menu import dishes_in, menu_text, note_for, pick_tonight
 from npcs import amei
 from prompt import build_messages
 from scene import Scene
 from tracing import Trace
 from reflect import Impression
+
+
+# 开张时给玩家看的玩法说明（也写进每晚的对话记录，测试时看得到）
+HOW_TO_PLAY = """【怎么玩】
+- 直接打字，就是老板（你）说的话。
+- 上菜：输入「上菜」，把她刚点的端上桌；也可以指定，比如「上菜 提拉米苏 手冲咖啡」。
+- 定制（可以不写）：想按她的口味给哪道菜做点改动，在菜名后面加括号，比如「上菜 红烧牛肉面（不加葱）」；
+  不写菜名就是她刚点的饭菜都这样改（甜点和饮品不算），比如「上菜（少放盐）」。
+  她看得到你改了什么；改对了、改错了，她都会有反应，也会记住。
+- 输入「打烊」，结束这一晚。
+"""
 
 
 def main():
@@ -49,9 +63,9 @@ def main():
     trace.event("开张", layer=layer, night=scene.night, menu=tonight)
     menu = menu_text(tonight)
     transcript = [f"# 和{amei.NAME}的对话（{header}）{datetime.now():%Y-%m-%d %H:%M}", "",
-                  "【今晚的菜单】", menu, "", amei.OPENING, ""]
+                  "【今晚的菜单】", menu, "", HOW_TO_PLAY, "", amei.OPENING, ""]
     print(f"【{header}】\n【今晚的菜单】\n{menu}\n")
-    print("（上菜：输入「上菜」，把她刚点的端上桌；也可以写「上菜 提拉米苏 手冲咖啡」。输入「打烊」结束这一晚。）\n")
+    print(HOW_TO_PLAY)
     print(amei.OPENING)
 
     def write_diary(old_round):
@@ -59,10 +73,12 @@ def main():
         point, importance = diary.record(scene.night, old_round)
         trace.event("记日记", night=scene.night, round=old_round, point=point, importance=importance)
         note = (f"〔日记本 +1（重要度 {importance}）：{point}〕" if point
+                else "〔这一轮没什么可记，记录员跳过了〕" if point == ""
                 else "〔记录员两次都没写出来，这一轮没记上〕")
         print(f"  {note}")
         transcript.append(f"> {note}\n")
 
+    ordered = set()                                 # 今晚她说起过的菜（当成她点过的）：分得出哪道是老板没等她点、自己上的
     while True:
         try:
             player = input("\n老板（你）：").strip()
@@ -82,6 +98,10 @@ def main():
         if player.startswith("上菜"):
             # 上菜是动作，不是说话：代码先改场景记忆，再把这个动作告诉阿梅
             asked = player[2:].strip(" ：:")
+            # 「上菜（少放盐）」：只写了备注、没写菜名，就给这次端上的每道菜都这样改（12-21 加，考卷要用：菜单每晚随机，剧本写不死菜名）
+            only_note = re.fullmatch(r"[（(]([^）)]+)[）)]", asked)
+            if only_note:
+                asked = ""
             # 没写菜名：从她最近两句里找今晚菜单上的菜（点菜那句后面可能还隔了一句闲话）
             recent = [m["content"] for m in memory.messages if m["role"] == "assistant"][-2:]
             dishes = dishes_in(asked or " ".join(recent), tonight)
@@ -90,12 +110,18 @@ def main():
                 print("（今晚的菜单上没找到要上的菜，或者已经上过了。可以这样写：上菜 水煮牛肉）")
                 if not said:
                     continue
-                player = said                       # 没上成菜，前面那句话照样说
-            scene.serve(amei, dishes)                 # 以后客人多了，要先选端给谁
-            trace.event("上菜", night=scene.night, guest=amei.KEY, dishes=dishes, table=list(scene.table_of(amei)))
-            print(f"〔桌上 +{'、'.join(dishes)}〕")
-            transcript.append(f"> 〔桌上 +{'、'.join(dishes)}〕\n")
-            player = f"{said}（老板把{'、'.join(dishes)}端上了桌）"
+                player = said                       # 没上成菜，前面那句话照样说（12-21 修：以前这里会接着「上」一道空的菜）
+            else:
+                notes = {d: n for d in dishes                                   # 菜名后面括号里的定制备注
+                         if (n := note_for(asked, d) or (only_note.group(1).strip()      # 没写菜名的备注只给饭菜，不给甜点和饮品
+                                                         if only_note and d in tonight["饭菜"] else ""))}
+                scene.serve(amei, dishes, notes, ordered)    # 以后客人多了，要先选端给谁
+                trace.event("上菜", night=scene.night, guest=amei.KEY, dishes=dishes, notes=notes,
+                            table=list(scene.table_of(amei)))
+                shown = "、".join(d + (f"（{notes[d]}）" if d in notes else "") for d in dishes)
+                print(f"〔桌上 +{shown}〕")
+                transcript.append(f"> 〔桌上 +{shown}〕\n")
+                player = f"{said}（老板把{shown}端上了桌）"
 
         for key, dish in scene.tick():              # 过了一轮：上桌太久的，代码记成吃完（保底）
             trace.event("吃完", night=scene.night, guest=key, dish=dish, by="代码保底", ok=True)
@@ -136,6 +162,7 @@ def main():
                         why_not=why_not)
             print(f"〔桌上：{dish} 吃完了〕" if why_not is None else f"〔没记上「吃完：{dish}」：{why_not}〕")
         memory.add("assistant", reply)
+        ordered.update(dishes_in(reply, tonight))
         trace.event("一句", night=scene.night, player=player, reply=reply,
                     seconds=round(time.time() - started, 1),
                     picked=[{"night": s["entry"]["night"], "text": s["entry"]["text"],
@@ -148,9 +175,14 @@ def main():
     if layer >= 2:                                  # 打烊：还留在最近 10 条里的几轮，也写进日记本
         while memory.messages:
             write_diary([memory.messages.popleft(), memory.messages.popleft()])
+        for meal, score in scene.meal_notes(amei):  # 今晚吃了什么、哪道没点老板自己上的、哪道有定制：代码从桌上抄
+            diary.add_by_code(scene.night, meal, importance=score)
+            trace.event("代码记日记", night=scene.night, point=meal, importance=score)   # 单独一种，考试的「日记忠不忠实」不用判它
+            print(f"  〔日记本 +1（代码从桌上抄的，重要度 {score}）：{meal}〕")
+            transcript.append(f"> 〔日记本 +1（代码从桌上抄的，重要度 {score}）：{meal}〕\n")
 
     if impression:                                  # 第 4 层：打烊后，回想今晚，改写「我对老板的看法」
-        new, dropped, change = impression.reflect(scene.night, diary.entries, len(scene.visits.get(amei.KEY, [])))
+        new, dropped, change = impression.reflect(scene.night, diary.entries, len(scene.visits.get(amei.KEY, [])), diary.vectors)
         trace.event("反思", night=scene.night, impression=new, dropped=dropped, change=change)
         if new:
             print("\n〔反思：阿梅对老板的看法〕")

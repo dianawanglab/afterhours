@@ -46,7 +46,7 @@ def _call(messages, temperature, max_tokens, who):
         "Content-Type": "application/json",
         "Authorization": f"Bearer {key}",
     })
-    with urllib.request.urlopen(request, timeout=60) as response:
+    with urllib.request.urlopen(request, timeout=180) as response:
         data = json.load(response)
     usage.log(who, MODEL, data.get("usage"))
     return (data["choices"][0]["message"].get("content") or "").strip()

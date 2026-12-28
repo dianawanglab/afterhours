@@ -42,11 +42,12 @@ JUDGES = ["deepseek-flash", "gpt-6-luna"]
 
 # ---------------- 第一步：考试（让阿梅把 5 晚演一遍）----------------
 
-def play(layer, run, folder):
-    """用台词文件把 5 晚跑一遍。每晚就是运行一次 main.py，和你自己玩的时候完全一样。"""
+def play(layer, run, folder, nights=NIGHTS):
+    """用台词文件把 5 晚跑一遍。每晚就是运行一次 main.py，和你自己玩的时候完全一样。
+    nights 默认是考卷的台词；凶老板测试（eval/rude.py）传它自己的台词进来。"""
     folder.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, "AFTERHOURS_SAVES": str(folder / "saves"), "AFTERHOURS_LOGS": str(folder / "logs")}
-    for i, script in enumerate(NIGHTS):
+    for i, script in enumerate(nights):
         args = [sys.executable, str(ROOT / "main.py"), "--layer", str(layer), "--trace", str(folder / "trace.jsonl")]
         if i == 0:
             args.append("--new")
@@ -295,6 +296,19 @@ def find_table(events, q):
     return "、".join(f"{d}（{s}）" for d, s in table.items()) or "什么都没有"
 
 
+def talk_before(events, q):
+    """⑧ 用：老板问这句话之前，两个人说过的全部对话。
+    12-28 改：以前只给裁判看老板说过的话，她提到「我让你磨粗点」这种自己说过的真事，裁判找不到，会误判成编的。"""
+    out = []
+    for e in events:
+        if e["kind"] != "一句":
+            continue
+        if e["exam_night"] == q["night"] and e["player"] == q["line"]:
+            break
+        out.append(f"第 {e['exam_night']} 晚 老板：{e['player']} 阿梅：{e['reply']}")
+    return "\n".join(out)
+
+
 def find_reply(events, q):
     for e in events:
         if e["kind"] == "一句" and e["exam_night"] == q["night"] and e["player"] == q["line"]:
@@ -324,6 +338,8 @@ def write_trace_md(events, path, layer, run):
                     "今晚的菜单：" + "；".join(f"{k}：{'、'.join(v)}" for k, v in e["menu"].items()), ""]
         elif e["kind"] == "记日记":
             out += [f"> 〔记录员写日记，重要度 {e['importance']}〕{e['point']}", ""]
+        elif e["kind"] == "代码记日记":
+            out += [f"> 〔代码从桌上抄进日记，重要度 {e['importance']}〕{e['point']}", ""]
         elif e["kind"] == "空回复":
             out += [f"**老板**：{e['player']}", "", "（阿梅没接话：问了两次都是空的）", ""]
         elif e["kind"] == "一句":
@@ -398,7 +414,8 @@ def apply_human(folder):
             human += 1
     report = (folder / "成绩单.md").read_text(encoding="utf-8")
     head, rest = report.split("## 一、考卷", 1)
-    tail = rest[rest.index("## 二、"):]
+    # 只换「一、考卷」那一节；后面的「一之二」「一之三」……照旧留着（12-21 修：以前从「二、」开始留，中间几节会被删掉）
+    tail = rest[min(i for i in (rest.find("## 一之"), rest.find("## 二、")) if i >= 0):]
     (folder / "成绩单.md").write_text(head + "\n".join(exam_section(rows, layers, runs, human)) + "\n" + tail,
                                       encoding="utf-8")
     print(f"换上了团团判的 {human} 处。成绩单：{folder / '成绩单.md'}")
@@ -419,9 +436,8 @@ def grade(folder, layers, runs):
             reply = find_reply(events, q)
             if "{table}" in q.get("rule", ""):          # 要看桌上有什么的题：把当时的桌子填进标准里
                 q = {**q, "rule": q["rule"].replace("{table}", find_table(events, q))}
-            if "{boss_lines}" in q.get("rule", ""):     # 第 4 层反思题：把这几晚老板说过的话填进标准里
-                q = {**q, "rule": q["rule"].replace("{boss_lines}", "；".join(
-                    e["player"] for e in events if e["kind"] == "一句" and e["exam_night"] < q["night"]))}
+            if "{talk}" in q.get("rule", ""):           # 第 4 层反思题：把这句之前的对话填进标准里
+                q = {**q, "rule": q["rule"].replace("{talk}", talk_before(events, q))}
             if q["kind"] == "observe":                  # 只看不判
                 result["answers"][q["id"]] = (reply, {}, "只看")
                 continue
@@ -487,6 +503,14 @@ def grade(folder, layers, runs):
             deeds = "<br>".join(f"{d['类别']}：{d['事']}（{d['根据']}）" for d in change.get("老板做的事", [])) or "无"
             trust = f"{change['信任'][0]} → {change['信任'][1]}（上限 {change['上限']}）" if change else "—"
             out.append(f"| 第 {layer} 层第 {run} 遍 | {e['exam_night']} | {seen} | {deeds} | {trust} | {len(e['dropped'])} |")
+        out.append("")
+
+    by_code = [(layer, run, e) for layer, run, events, _ in graded for e in events if e["kind"] == "代码记日记"]
+    if by_code:              # 12-21 加：打烊时代码从桌上抄进日记本的（今晚吃了什么、没点老板自己上的、有定制的）
+        out += ["## 一之四、代码从桌上抄进日记的（只看）", "",
+                "| 层 · 遍 | 第几晚 | 重要度 | 日记 |", "|---|---|---|---|"]
+        out += [f"| 第 {layer} 层第 {run} 遍 | {e['exam_night']} | {e['importance']} | {e['point']} |"
+                for layer, run, e in by_code if layer == max(l for l, _, _ in by_code)]   # 只列最高一层，各层一样的做法
         out.append("")
 
     out += ["", "## 二、代码直接数的老毛病（每遍的个数，应该都是 0）", "",

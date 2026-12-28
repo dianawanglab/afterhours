@@ -6,6 +6,10 @@
 # 再加上「她会留意什么」（每个角色在 npcs/ 里写 NOTICES）：不完美可以有，但要是设计出来的，不能是随机的。
 # 同一天小测又发现：规则里举的例子词（「累」）会被照抄成编造，所以心情不再举例，只说「照抄对话里那个词」；
 # 40 字是上限不是目标（先留重点，再说短）；用了他/她，代码让它重写一次。
+# 12 月 21 日凶老板测试：一轮里只有「上菜」和「喝口汤」，记录员被要求一定写一条，就凭空编了「老板养的狗阿黄去年走了」，
+# 重要度也没打出来。先试过让它写「无」（这一轮不进日记本），团团说人脑不会这样：喝了口汤也记得，只是不重要。
+# 所以改成：每轮都记，小事照实写、打低分（以后第 5 层的遗忘会让它们先淡掉）；不许补这一轮没有的内容；
+# 重要度没打出来（格式乱了，那句也常常不靠谱），就让它按格式再写一次。
 import json
 import os
 import re
@@ -33,8 +37,11 @@ RECORDER = """你是记录员，替{name}记日记。{name}是这样的人：{ab
   · 关于人的事实：名字、喜欢和讨厌的、家人、宠物、经历；
   · 约定和计划（比如「下次」「明天」）。
 - {name}会特别留意：{notices}。这一轮里有这些，要记下来。
-- 客套话、点菜和上菜的过程可以省掉。不写感想。
+- 这一轮还有别的事时，客套话、点菜和上菜的过程可以省掉。不写感想。
 - 一定要留下的都留下以后，没别的要紧事，就不用写满 40 个字。
+- 对菜的评价（味道、和以前比怎样）值得记。
+- 动作里看得出态度、心情或决定的（不吃、推开、拒绝、把钱留下），和话一样要记。
+- 这一轮只有点菜、平常吃喝的动作或一句客套，就照实写这件小事。
 - 提到老板就写「老板」，不要用「他」「她」。对话里老板说的「我」，指的是老板自己。
 - 只写对话里真的有的，不要补充、不要猜。
 第二行：重要度：一个 1 到 10 的整数。""" + "\n" + IMPORTANCE_SCALE
@@ -62,12 +69,18 @@ class Diary:
     def record(self, night, round_messages):
         """记录员：把一轮对话（玩家一句 + 客人一句）写成一条要点，顺手打重要度，存进日记本。"""
         point, importance = self.write_point(round_messages)
-        if point is None:
-            return None, None
+        if not point:                          # None：两次都没写出来；""：这一轮没什么可记
+            return point, None
         self.entries.append({"night": night, "text": point, "importance": importance})
         self.vectors.append(embed([point])[0])
         self.save()
         return point, importance
+
+    def add_by_code(self, night, text, importance):
+        """不经过记录员，由代码直接记一条（比如打烊时从桌上抄下今晚吃了什么）。代码抄的，不会编。"""
+        self.entries.append({"night": night, "text": text, "importance": importance, "by": "代码"})
+        self.vectors.append(embed([text])[0])
+        self.save()
 
     def write_point(self, round_messages):
         """只让记录员写要点、打分，不存、不算向量。记录员小测（eval/quick.py）直接用这一步。"""
@@ -76,6 +89,12 @@ class Diary:
         messages = [{"role": "system", "content": RECORDER.format(name=self.name, about=self.about, notices=self.notices)},
                     {"role": "user", "content": talk}]
         point, importance, answer = self._ask_recorder(messages)
+        if point and (point.strip("。. ") == "无" or importance is None):
+            # 写了「无」，或者格式乱了（重要度没打出来，那句也常常不靠谱）：按格式再写一次
+            messages += [{"role": "assistant", "content": answer},
+                         {"role": "user", "content": "请按两行的格式重新写：第一行是这一轮的要点，只写这一轮里真有的事，"
+                                                     "小事也照实写；第二行是重要度。"}]
+            point, importance, answer = self._ask_recorder(messages)
         if point and ("他" in point or "她" in point):
             # 规则里写了不用他/她，模型还是会漏。代码管流程：查到了就让它重写一次
             messages += [{"role": "assistant", "content": answer},
@@ -93,7 +112,7 @@ class Diary:
         lines = [line.strip() for line in answer.splitlines() if line.strip()]
         if not lines:
             return None, None, answer
-        point = re.sub(r"^第一行[:：]\s*", "", lines[0])
+        point = re.sub(r"^(第一行|我|要点)[:：]\s*", "", lines[0])      # 12-21：偶尔会写成「我：……」
         same_line = re.search(r"\s*重要度[:：]?\s*(\d+)\s*$", point)   # 模型偶尔把分数写在同一行
         if same_line:
             point = point[:same_line.start()]

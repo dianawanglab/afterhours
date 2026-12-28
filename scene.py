@@ -16,7 +16,8 @@ from menu import menu_text
 SAVE_FILE = SAVE_DIR / "scene.json"      # 和日记本放在同一个存档文件夹
 EATING_HINT = 3       # 上桌几轮以后，提示「吃了一阵了」
 EATING_DONE = 6       # 上桌几轮以后还没说吃完，代码直接记成吃完（默认值；角色可以在人设文件里写自己的 EATING_DONE）
-FINISH_TAG = re.compile(r"\s*〔吃完[:：]\s*([^〕]+)〕")     # 阿梅写给代码看的标记，老板看不到
+FINISH_TAG = re.compile(r"\s*〔吃完[:：]?\s*([^〕]*)〕")    # 阿梅写给代码看的标记，老板看不到
+# 12 月 21 日：她偶尔写空的〔吃完：〕，以前的规则要求冒号后至少一个字，空的就漏到对话里、还被记录员看到了。现在空的也去掉。
 
 
 class Scene:
@@ -65,13 +66,16 @@ class Scene:
         self.save()
         return done
 
-    def serve(self, guest, dishes):
-        """上菜：只有代码会往桌上放东西。放在这位客人面前。"""
+    def serve(self, guest, dishes, notes=None, ordered=None):
+        """上菜：只有代码会往桌上放东西。放在这位客人面前。
+        notes：老板的定制备注，比如 {"红烧牛肉面": "不加葱"}；ordered：今晚她说起过的菜，不在里面的就是老板自己上的。"""
         mine = self.table.setdefault(guest.KEY, [])
         for dish in dishes:
             if dish not in self.table_of(guest):
                 mine.append({"菜": dish, "上桌": self.round + 1, "吃完": False,   # 端上桌这一轮算第 0 轮
-                             "保底": getattr(guest, "EATING_DONE", EATING_DONE)})
+                             "保底": getattr(guest, "EATING_DONE", EATING_DONE),
+                             "备注": (notes or {}).get(dish, ""),
+                             "点了": ordered is None or dish in ordered})
         self.save()
 
     def table_of(self, guest):
@@ -95,6 +99,7 @@ class Scene:
         """从阿梅的回复里取出〔吃完：……〕标记，交给 finish 检查。返回（去掉标记的回复，[(菜, 没记上的原因或 None)]）。"""
         results = []
         for name in FINISH_TAG.findall(reply):
+            name = re.sub(r"[（(][^）)]*[）)]", "", name)       # 她偶尔连定制备注一起写，比如〔吃完：红烧牛肉面（不加葱）〕
             for dish in re.split(r"[、，,\s]+", name.strip()):
                 if dish and dish not in ("无", "没有"):      # 12-19 考试里出现过〔吃完：无〕
                     results.append((dish, self.finish(guest, dish)))
@@ -121,6 +126,39 @@ class Scene:
         lines.append("价钱都写在菜单上。结账照菜单算，不用问老板多少钱。")
         return "\n".join(lines)
 
+    def meal_notes(self, guest):
+        """打烊时给日记本的几条：[(要点, 重要度), …]。从桌上抄，代码写的，不会编。
+        12 月 21 日加：桌子第二天会清空，所以由代码每晚记一条「吃了什么、哪样没吃完」（重要度 2，平常事），
+        第二天老板问「昨天吃的啥」她答得上。记录员也会记点菜那几轮，这条是代码抄的总账，不会编。
+        另外两种不平常的，各单独记一条（团团定的）：
+          老板没等她点、自己上的菜：是她喜欢的（LIKES）重要度 5，不是的 3；
+          老板给菜写了定制备注（不加葱之类）：重要度 4。两样都有的，合成一条，重要度取高的。"""
+        mine = self.table.get(guest.KEY, [])
+        if not mine:
+            return []
+        eaten = [d["菜"] for d in mine if d["吃完"]]
+        left = [d["菜"] for d in mine if not d["吃完"]]
+        parts = []
+        if eaten:
+            parts.append(f"在小馆吃了{'、'.join(eaten)}")
+        if left:
+            parts.append(f"{'、'.join(left)}上了但没吃完")
+        notes = [("，".join(parts) + "。", 2)]
+        likes = getattr(guest, "LIKES", [])
+        for d in mine:
+            unasked = not d.get("点了", True)
+            if not unasked and not d.get("备注"):
+                continue
+            text, score = f"老板上的{d['菜']}", 0
+            if unasked:
+                text = f"我没点，老板自己上了{d['菜']}" + ("，是我爱吃的" if d["菜"] in likes else "")
+                score = 5 if d["菜"] in likes else 3
+            if d.get("备注"):
+                text += f"，做法是：{d['备注']}"
+                score = max(score, 4)
+            notes.append((text + "。", score))
+        return notes
+
     def table_now(self, guest):
         """「此刻你面前的桌上」：每一轮放在发给模型的最后面，离老板那句话最近。
         12-19 考试发现：桌子写在前面的【店里的情况】里，老板一说「尝尝」，她就开吃了，对话里的暗示压过了规则。
@@ -129,6 +167,11 @@ class Scene:
         if not mine:
             return "【此刻店里的情况，不是老板说的话】\n你面前的桌上：还什么都没有。点的菜还没上，不能吃、不能喝，也不要说已经吃到了。"
         def state(d):
+            if d.get("备注"):                  # 老板的定制备注，她看得到
+                return ("老板的做法：" + d["备注"] + "，") + plain(d)
+            return plain(d)
+
+        def plain(d):
             if d["吃完"]:
                 return "吃完了"
             return "已上，吃了一阵了" if self.round - d["上桌"] >= EATING_HINT else "已上"
