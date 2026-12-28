@@ -29,16 +29,16 @@ const DEFS = `<defs>
 </defs>`;
 
 const cn = n => { const d = '零一二三四五六七八九'; return n < 10 ? d[n] : n > 99 ? String(n) : (n < 20 ? '' : d[Math.floor(n / 10)]) + '十' + (n % 10 ? d[n % 10] : ''); };
-// 墙上的柿子画（柿柿如意）和一幅现代山水，只是装饰，点不开
+// 墙上的柿子画（柿柿如意），只是装饰，点不开
 const persimmon = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#d9763a"/><path d="M${x - r * .55} ${y - r * .8}q${r * .55}-${r * .35} ${r * 1.1} 0-${r * .3} ${r * .5}-${r * .55} ${r * .35}-${r * .3} ${r * .1}-${r * .55}-${r * .35}z" fill="#6f7a4c"/>`;
 const print = `<g transform="translate(1078 60)"><rect x="4" y="5" width="176" height="150" fill="#2a1810" opacity=".35"/><rect width="176" height="150" fill="#6b3f27"/><rect x="9" y="9" width="158" height="132" fill="#f0e2c4"/><path d="M30 30q44 4 62 26t46 20M92 56q10-16 28-20" stroke="#6b4a35" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M58 34q14-14 26-4-10 12-26 4zM118 36q12-12 24-3-9 12-24 3z" fill="#8a9360"/>${persimmon(74, 78, 17)}${persimmon(112, 98, 19)}${persimmon(76, 114, 14)}</g>`;
-const hills = `<g transform="translate(1282 82)"><rect x="4" y="5" width="98" height="128" fill="#2a1810" opacity=".35"/><rect width="98" height="128" fill="#3a251a"/><rect x="6" y="6" width="86" height="116" fill="#ece0c6"/><circle cx="62" cy="40" r="13" fill="#a8452f"/><path d="M6 84Q26 52 44 70T92 62V122H6z" fill="#93a5a1"/><path d="M6 100Q34 76 58 92T92 88V122H6z" fill="#5f7c84"/><path d="M6 114Q40 98 92 110V122H6z" fill="#3d5560"/></g>`;
-// 右边墙上斜挂的一把琵琶，只是装饰，点不开
-const pipa = `<g transform="translate(1474 146) rotate(54) scale(.9)" pointer-events="none"><path d="M6 8C-34 8-48 34-42 60-36 84-16 92 6 92 28 92 48 84 54 60 60 34 46 8 18-22L16-92H-4L-6-22C-22-4-34 14-42 40z" fill="#1c1009" opacity=".35"/>
-  <path d="M-9-24C-14-2-44 22-44 54-44 80-24 90 0 90 24 90 44 80 44 54 44 22 14-2 9-24L7-96H-7z" fill="#6b3a22"/><path d="M-6-18C-11 4-37 26-37 54-37 75-20 83 0 83 20 83 37 75 37 54 37 26 11 4 6-18z" fill="#c9975a"/>
-  <path d="M-7-94Q-8-112 4-118 14-120 13-111 7-108 7-94z" fill="#6b3a22"/><g stroke="#e4d3b0" stroke-width="5" stroke-linecap="round"><path d="M-8-100h-11M-8-86h-11M8-93h11M8-79h11"/></g>
-  <g stroke="#f0dfba" stroke-width="3" stroke-linecap="round"><path d="M-6-62H6M-6-50H6M-6-38H6M-7-26H7M-9-12H9M-11 0H11M-12 12H12"/></g><rect x="-17" y="58" width="34" height="8" rx="3" fill="#6b3a22"/>
-  <g stroke="#fff3d6" stroke-opacity=".75" stroke-width="1.2"><path d="M-4-92L-9 60M-1.5-92L-3 60M1.5-92L3 60M4-92L9 60"/></g><path d="M-24 34q-4 9 0 18M24 34q4 9 0 18" stroke="#6b3a22" stroke-width="3" fill="none" stroke-linecap="round"/></g>`;
+// 照片墙：细绳上夹着几张拍立得，拍的都是小馆自己（没有人物，来哪位客人都合适）
+const PHOTOS = [
+  '<rect width="60" height="54" fill="#26343b"/><circle cx="46" cy="12" r="6" fill="#f0d79c"/><path d="M8 54V26H52V54z" fill="#6b3f28"/><path d="M4 28L10 18H50L56 28z" fill="#a8452f"/><rect x="14" y="33" width="14" height="13" fill="#f3c878"/><rect x="33" y="33" width="13" height="21" fill="#e8b06a"/>',
+  '<rect width="60" height="54" fill="#d8b27c"/><path d="M24 14q-5-5 0-10M36 14q-5-5 0-10" stroke="#fff6df" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M10 25H50Q48 46 36 47H24Q12 46 10 25z" fill="#f7eeda"/><ellipse cx="30" cy="25" rx="20" ry="6" fill="#8f4b34"/><path d="M12 32Q30 38 48 32" stroke="#3d5560" stroke-width="2.4" fill="none"/>',
+  '<rect width="60" height="54" fill="#8fa6a8"/><path d="M0 42H60V54H0z" fill="#80583c"/><path d="M16 44Q14 26 24 24L23 14 30 20H36L43 14 42 25Q48 32 46 44z" fill="#fbf4e4"/><path d="M36 20L43 14 42 25z" fill="#d6a243"/><path d="M27 28q2 2 4 0M36 28q2 2 4 0" stroke="#3b2219" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
+  '<rect width="60" height="54" fill="#e9d8b4"/><path d="M30 54V22" stroke="#6b4a30" stroke-width="5"/><g fill="#d6a243"><circle cx="30" cy="17" r="13"/><circle cx="17" cy="24" r="10"/><circle cx="43" cy="24" r="10"/></g><path d="M0 47H60V54H0z" fill="#b98a4e"/><g fill="#d6a243"><circle cx="12" cy="47" r="2.5"/><circle cx="46" cy="48" r="2.5"/></g>'];
+const photos = `<g pointer-events="none"><path d="M1272 72Q1416 106 1566 72" fill="none" stroke="#cdb488" stroke-width="2.5"/><g fill="#c9a062"><circle cx="1272" cy="72" r="4.5"/><circle cx="1566" cy="72" r="4.5"/></g>${PHOTOS.map((art, i) => `<g transform="translate(${[1306, 1380, 1454, 1528][i]} ${[79, 87, 87, 79][i]}) rotate(${[-3, 2, -2, 4][i]}) scale(.94)"><rect x="-32" y="4" width="70" height="84" fill="#1c1009" opacity=".35"/><rect x="-35" width="70" height="84" fill="#f6ead0"/><g transform="translate(-30 6)">${art}</g><rect x="-4" y="-8" width="8" height="17" rx="2" fill="#a8713f"/></g>`).join('')}</g>`;
 
 function room() {
   const bokeh = [[290, 430, 15, '#ffcf7a'], [335, 455, 10, '#e8b06a'], [380, 420, 19, '#ffdf9e'], [430, 452, 12, '#e8c88e'], [472, 425, 16, '#ffb86b'], [318, 400, 7, '#fff0c9'], [452, 392, 8, '#e8b06a']];
@@ -48,7 +48,7 @@ function room() {
   ${lines(27, i => `<path d="M${i * 62} 508V700" stroke="#3a2217" stroke-width="3"/>`)}
   <rect width="1600" height="34" fill="#3b2318"/><rect y="34" width="1600" height="7" fill="#2a1810"/>
   <g fill="#4a2c1d"><rect x="534" y="41" width="22" height="455"/><rect x="1024" y="41" width="22" height="455"/><rect y="226" width="1600" height="16"/></g><path d="M0 226h1600" stroke="#7b4e32" stroke-width="3"/>
-  <g opacity=".86">${print}${hills}</g>
+  <g opacity=".86">${print}</g>
   <g clip-path="url(#glass)"><rect x="268" y="262" width="232" height="238" fill="url(#sky)"/>
     <circle cx="452" cy="306" r="19" fill="#fbeab8"/><circle cx="443" cy="301" r="18" fill="#1f2b31"/>
     <path d="M268 500V404h38v-34h44v52h34v-72h40v44h34v-28h42v134z" fill="#18232a"/>
@@ -176,11 +176,20 @@ const calendar = (n) => hot('h-scene', `挂历：第 ${n} 晚`, 46, 268, `<path 
   <rect x="-6" y="-2" width="152" height="11" rx="5" fill="#6b3a22"/><circle cx="-6" cy="3.5" r="7" fill="#c9a062"/><circle cx="146" cy="3.5" r="7" fill="#c9a062"/>`);
 
 // 线装的日记本：蓝布封面、白题签、右边缝线
-const book = () => hot('h-diary', '日记本：客人记得的事', 22, 654, `<rect x="-8" y="-24" width="246" height="126" fill="transparent"/><ellipse cx="112" cy="92" rx="126" ry="11" fill="#6b3c1f" opacity=".4"/>
-  <path d="M0 74l4 16h196l34-76-2-14z" fill="#efe0bf"/><path d="M4 82h196l33-74" stroke="#c9ad7d" stroke-width="2" fill="none"/>
-  <g transform="matrix(1 0 -.42 1 34 -8)"><rect width="198" height="82" rx="3" fill="#3d5560"/>
-    <path d="M182 0v82M182 12h16M182 31h16M182 51h16M182 70h16" stroke="#f3e6cd" stroke-width="2.5"/><rect x="18" y="9" width="84" height="40" fill="#fbf1da"/><rect x="21" y="12" width="78" height="34" fill="none" stroke="#a8452f" stroke-width="1.5"/><text x="60" y="41" font-size="34" fill="#3b2219">日记</text></g>
-  <g transform="translate(66 72) rotate(-12)"><rect width="112" height="8" rx="4" fill="#8a4a30"/><path d="M0 0l-20 4 20 4z" fill="#2a1810"/><rect x="100" width="12" height="8" rx="3" fill="#d9a45c"/></g>`);
+const book = () => hot('h-diary', '日记本：客人记得的事', 22, 640, `<rect x="-8" y="-24" width="246" height="140" fill="transparent"/><ellipse cx="112" cy="94" rx="124" ry="11" fill="#6b3c1f" opacity=".4"/>
+<path d="M0 72q0 18 10 20h188q6 0 8-5l30-71-4-16z" fill="#2f434c"/><path d="M8 72q-2 13 6 14h186l31-72-3-10z" fill="#f3e6cd"/><path d="M10 79h190l30-70" stroke="#cdb488" stroke-width="1.6" fill="none"/>
+<path d="M150 84l6 24 7-7 9 5-6-24z" fill="#a8452f"/>
+<g transform="matrix(1 0 -.42 1 34 -8)"><rect width="200" height="82" rx="9" fill="#3d5560"/><path d="M9 0H24V82H9Q0 82 0 73V9Q0 0 9 0z" fill="#2f434c"/><rect x="168" width="8" height="82" fill="#d6a243"/>
+<g transform="translate(131 58) rotate(12) scale(.85)" fill="#d6a243"><path d="M0 0Q-22-8-24-28-12-37 0-28 12-37 24-28 22-8 0 0z"/><path d="M0 0q2 9 9 14" stroke="#d6a243" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M0-4V-26M-2-5L-14-26M2-5L14-26" stroke="#a97a2c" stroke-width="1.3"/></g><text x="66" y="54" font-size="38" fill="#f6ead0">日记</text></g>
+<g transform="translate(34 102) rotate(-4)"><rect width="104" height="8" rx="4" fill="#2a2320"/><path d="M0 0l-15 4 15 4z" fill="#d6a243"/><rect x="66" width="5" height="8" fill="#d6a243"/></g></g></svg><figcaption>A 布面手账，银杏刺绣</figcaption></figure>
+<figure style="border:0"><svg viewBox="-30 -60 300 200"><rect x="-30" y="16" width="300" height="130" fill="#c08a52"/><g>
+<ellipse cx="116" cy="92" rx="130" ry="11" fill="#6b3c1f" opacity=".4"/>
+<path d="M-6 78L34-8Q78-20 122 0 170-20 214-8L238 78Q176 66 118 88 58 66-6 78z" fill="#3d5560"/>
+<path d="M4 70L40-12Q82-22 122-3L118 80Q62 58 4 70z" fill="#fbf1da"/><path d="M228 70L206-12Q166-22 122-3L118 80Q172 58 228 70z" fill="#f3e4c4"/><path d="M122-3L118 80Q100 70 84 67L98-13z" fill="#d9c398" opacity=".55"/>
+<g stroke="#8a7355" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M50 8q26-5 50 4M44 21q28-5 54 4M38 34q28-5 58 4M32 47q22-4 40 0"/><path d="M140 38q30-10 62-6M140 51q32-10 66-6"/></g>
+<g transform="translate(172 24) rotate(14)" fill="#d6a243"><path d="M0 0Q-18-7-20-23-10-30 0-23 10-30 20-23 18-7 0 0z"/><path d="M0 0q2 7 7 10" stroke="#d6a243" stroke-width="2.2" fill="none"/></g>
+<path d="M120-2l-3 82 5 24 6-8 7 6-7-24z" fill="#a8452f"/>
+<g transform="translate(150 74) rotate(-24)"><rect width="96" height="8" rx="4" fill="#2a2320"/><path d="M0 0l-15 4 15 4z" fill="#d6a243"/><rect x="60" width="5" height="8" fill="#d6a243"/></g>`);
 
 const JARS = [['盐', '#f3ede0', '#8b9a94'], ['糖', '#d9a35c', '#a8643a'], ['酱油', '#40201a', '#a8371f'], ['七味', '#a8452f', '#7a2f22']];
 const jar = ([t, c, cap], i) => `<g transform="translate(${i * 62} 0)">${i === 2
@@ -202,7 +211,7 @@ function menuBoard(menu) {
 
 const spot = (i, n) => n === 1 ? 0 : (i - (n - 1) / 2) * Math.min(112, 180 / (n - 1));
 const drawWall = (s, g) => DEFS + room() + SEATS.map(x => `<g class="pend" transform="translate(${x} 0)"><ellipse cy="250" rx="250" ry="250" fill="url(#glow)" style="opacity:var(--glow)"/></g>`).join('')
-  + sign(s.closed) + menuBoard(s.menu) + pipa + `<rect width="1600" height="700" fill="url(#hush)" pointer-events="none"/>` + lanterns(g.trust) + calendar(s.night);
+  + sign(s.closed) + menuBoard(s.menu) + photos + `<rect width="1600" height="700" fill="url(#hush)" pointer-events="none"/>` + lanterns(g.trust) + calendar(s.night);
 // 柜台上的：在客人前面。fresh 是刚端上来的菜，会从我们这边滑过去
 function drawCounter(s, fresh = {}) {
   const taken = s.guests.map((g, i) => { const t = g.table.slice(-3); return t.map((d, j) => `<g transform="translate(${SEATS[i] + spot(j, t.length)} 742)"><g class="dish${fresh.key === g.key && fresh.names.includes(d.name) ? ' fresh' : ''}"><title>${d.name}${d.done ? '（吃完了）' : ''}</title><g transform="scale(${t.length > 2 ? .78 : 1.05})">${dish(d.name, d.done)}</g></g></g>`).join(''); }).join('');
