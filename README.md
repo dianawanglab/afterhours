@@ -4,7 +4,6 @@
 *Brain-inspired layered memory for LLM NPCs: working memory, long-term memory, retrieval, and reflection.*
 
 深夜小餐馆，玩家是新来的老板，常客阿梅每晚来吃饭。研究的问题是：**怎样让 NPC 记得住、记得对、而且像人一样记？**
-这是暑假项目「回声列车（EchoTransit）」的重置版：第一版只留最后 6 条对话，NPC 三个来回以前的事就不记得了。
 
 ---
 
@@ -29,10 +28,6 @@
 
 **4.** 浏览器打开 <http://localhost:8900>，选「熟客的第六晚」。
 
-| | 没填 key | 填了 key |
-|---|---|---|
-| 看画面，翻演示存档里的日记本、灯笼、招财猫、挂历 | 可以 | 可以 |
-| 和阿梅聊天、上菜、打烊、尝四味调料 | 不行 | 可以 |
 
 **可以试试**：问她「你之前教过我什么？」，再点调料瓶选「四味都尝」，看同一句话第 1～4 层记忆分别怎么答。
 
@@ -44,7 +39,7 @@
 
 A late-night diner. You are the new owner; Amei, a regular, comes in every night. The project studies NPC memory rather than game content.
 
-- **Layer 1**: persona + last 10 messages (baseline, like v1).
+- **Layer 1**: persona + last 10 messages (baseline).
 - **Layer 2**: scene memory (facts written only by code: night, visits, menu, what's on the table) + a diary. Messages pushed out of the window are summarized by a "recorder" model into diary entries.
 - **Layer 3**: retrieval. Each diary entry is scored by recency, importance and relevance (embeddings); the top 8 are recalled. Based on *Generative Agents* (Park et al., 2023).
 - **Layer 4**: reflection. After closing, Amei writes her impression of the owner, citing diary entries; trust (4 levels) is computed by code and gates what she will share.
