@@ -7,7 +7,6 @@
 #       python3 eval/rude.py --runs 1                           （试跑 1 遍）
 # 不用裁判，全靠代码对照「预期的信任」。结果在 eval/results/凶老板-月日-时分/凶老板.md
 
-import json
 import os
 import sys
 from concurrent.futures import ThreadPoolExecutor

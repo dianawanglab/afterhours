@@ -108,7 +108,7 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
     python3 main.py --layer 4         # 第 4 层（加反思）；--layer 1 / 2 对比用
     python3 main.py --show            # 每句都显示检索挑了哪几条日记、各几分
     python3 main.py --trace 文件.jsonl # 追踪：每一步记进文件
-    python3 main.py --new < tests/night1.txt   # 用台词文件自动跑
+    python3 main.py --new < eval/scripts/night1.txt   # 用台词文件自动跑
 
 玩的时候：
 - **上菜**：输入「上菜」，把阿梅刚点的、今晚菜单上有的端上桌；也可以写「上菜 提拉米苏 手冲咖啡」。阿梅只能吃喝桌上有的东西。
@@ -153,4 +153,3 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 | eval/ | 考试：`exam.py` 考试程序、`questions.py` 考卷、`scripts/` 长剧本、`results/` 每次的结果 |
 | .env.example | 填 key 的模板 |
 | docs/ | README 里的截图 |
-| tests/ | 手动测试用的台词 |
