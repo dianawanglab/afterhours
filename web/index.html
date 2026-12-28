@@ -4,18 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>小馆 After Hours</title>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main id="stage">
-  <svg id="shop" viewBox="0 0 1600 900" role="group" aria-label="小馆店内"></svg>
-  <div id="dark"></div>
+  <div id="scene">
+    <img id="room" src="art/room.webp" alt="深夜的小馆：木头柜台、蓝色门帘和三盏纸灯">
+    <div id="light"></div>
+    <svg id="wall" viewBox="0 0 1600 900" role="group" aria-label="墙上的东西"></svg>
+    <div id="guests"></div>
+    <svg id="counter" viewBox="0 0 1600 900" role="group" aria-label="柜台上的东西"></svg>
+    <div id="gossip" aria-live="polite"></div>
+    <div id="dark"></div>
+    <div id="plates"></div>
+  </div>
   <div id="thoughts" aria-hidden="true"></div>
   <section id="talk" hidden>
-    <div id="name"><span></span></div>
     <button id="back" type="button">回看</button>
     <p id="you"></p>
     <p id="line" aria-live="polite"></p>
@@ -28,8 +33,8 @@
   <button id="exit" type="button" hidden>回到门口</button>
   <div id="panel" hidden></div>
   <section id="title">
-    <div class="cloth left"><b>小</b></div><div class="cloth right"><b>馆</b></div>
-    <div class="menu">
+    <h1>小馆</h1>
+    <div class="door">
       <p class="en">After Hours</p>
       <p class="sub">下班以后，街角还亮着灯。<br>你是刚接手这家店的新老板。</p>
       <div id="starts"></div>

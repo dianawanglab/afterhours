@@ -21,7 +21,8 @@ PORT = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else 
 WEB = Path(__file__).parent / "web"
 MINE, DEMO = WEB / "saves" / "我的小馆", WEB / "saves" / "熟客第六晚"
 GUESTS = [amei]                      # 第 2 位客人来了，加在这里
-TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png"}
+TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png",
+         ".webp": "image/webp"}
 
 shop = None                          # 正在营业的这一晚
 closed = False                       # 这一晚打烊了没有
@@ -59,26 +60,32 @@ def state():
     mine = json.loads(saved.read_text(encoding="utf-8"))["night"] if saved.exists() else 0
     if not shop:
         return {"open": False, "myNight": mine}
-    seat, scene = shop.seat(), shop.scene
-    guest, imp = seat.guest, seat.impression
+    scene = shop.scene
     return {
         "open": True, "closed": closed, "demo": folder == DEMO, "myNight": mine,
-        "night": scene.night, "round": scene.round, "met": len(scene.visits.get(guest.KEY, [])),
-        "guest": {"key": guest.KEY, "name": guest.NAME, "opening": guest.OPENING},
+        "night": scene.night, "round": scene.round, "talk": talk,
         "menu": {kind: [{"name": d, "price": PRICES[d]} for d in items] for kind, items in shop.tonight.items()},
-        "wanted": [d for d in shop.wanted(seat) if d not in scene.table_of(guest)],
-        "table": [{"name": d["菜"], "done": d["吃完"], "note": d.get("备注", "")} for d in scene.table.get(guest.KEY, [])],
-        "talk": talk, "diary": seat.diary.entries,
-        "trust": imp.trust, "ceiling": imp.ceiling(len(scene.visits.get(guest.KEY, []))),
-        "levels": guest.TRUST_LEVELS, "log": imp.log,
-        "view": imp.now, "pastViews": imp.history,
+        "guests": [guest_state(seat) for seat in shop.seats.values()],
     }
 
 
-def after(result):
+def guest_state(seat):
+    """一位客人的全部东西：每人一份，互不相干。网页按 GUESTS 里的顺序安排座位。"""
+    guest, imp, scene = seat.guest, seat.impression, shop.scene
+    met = len(scene.visits.get(guest.KEY, []))
+    return {
+        "key": guest.KEY, "name": guest.NAME, "opening": guest.OPENING, "met": met,
+        "wanted": [d for d in shop.wanted(seat) if d not in scene.table_of(guest)],
+        "table": [{"name": d["菜"], "done": d["吃完"], "note": d.get("备注", "")} for d in scene.table.get(guest.KEY, [])],
+        "diary": seat.diary.entries, "trust": imp.trust, "ceiling": imp.ceiling(met),
+        "levels": guest.TRUST_LEVELS, "log": imp.log, "view": imp.now, "pastViews": imp.history,
+    }
+
+
+def after(result, to):
     """一句说完：能留下的记进 talk，连同最新的画面一起交给网页。"""
     if result["kind"] == "回话":
-        talk.append({k: result[k] for k in ("player", "reply", "picked")})
+        talk.append({"to": to, **{k: result[k] for k in ("player", "reply", "picked")}})
     return {"result": result, "state": state()}
 
 
@@ -89,28 +96,31 @@ def act(path, body):
         return {"state": state()}
     if not shop:
         raise ValueError("还没开张")
+    to = body.get("to") or shop.seat().guest.KEY          # 跟哪位客人说；不写就是第一位
+    if to not in shop.seats:
+        raise ValueError("这位客人不在店里")
     if path == "/api/taste":
         layer = int(body.get("layer", 0))
         if layer not in (1, 2, 3, 4):
             raise ValueError("只有四层")
         if closed:
             raise ValueError("打烊了，明晚再尝")
-        return shop.taste(layer, str(body.get("question", "")).strip()[:300]) or {"none": True}
+        return shop.taste(layer, str(body.get("question", "")).strip()[:300], to) or {"none": True}
     if closed:
         raise ValueError("今晚已经打烊了")
     if path == "/api/say":
         text = str(body.get("text", "")).strip()[:300]
         if not text:
             raise ValueError("还没说话")
-        return after(shop.say(text))
+        return after(shop.say(text, to), to)
     if path == "/api/serve":
-        guest = shop.seat().guest
+        guest = shop.seat(to).guest
         on_menu = [d for items in shop.tonight.values() for d in items]
         dishes = [d for d in body.get("dishes", []) if d in on_menu and d not in shop.scene.table_of(guest)]
         if not dishes:
             raise ValueError("这道已经上过了")
         note = str(body.get("note", "")).strip(" （）()")[:30]
-        return after(shop.serve(dishes, {dishes[0]: note} if note else {}))
+        return after(shop.serve(dishes, {dishes[0]: note} if note else {}, to=to), to)
     raise KeyError(path)
 
 
@@ -142,7 +152,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(state())
         file = WEB / ("index.html" if path == "/" else path.lstrip("/"))
         # 只给网页本身的文件，存档不给
-        if file.parent != WEB or file.suffix not in TYPES or not file.is_file():
+        if file.parent not in (WEB, WEB / "art") or ".." in path or file.suffix not in TYPES or not file.is_file():
             return self.send({"error": "没有这一页"}, 404)
         self.send(file.read_bytes(), kind=TYPES[file.suffix])
 

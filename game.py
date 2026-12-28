@@ -214,7 +214,10 @@ class Shop:
     # ---- 打烊 ----
     def close(self, step=lambda kind, data: None):
         """打烊：写完日记、反思。step 每做完一件就叫一次，网页用它一页一页地演。"""
+        tell_step = step
         for seat in self.seats.values():
+            def step(kind, data, who=seat.guest.KEY):      # 写清楚这一步是哪位客人的
+                tell_step(kind, {"who": who, **data})
             if seat.diary:                          # 还留在最近 10 条里的几轮，也写进日记本
                 memory = seat.memory
                 while memory.messages:
