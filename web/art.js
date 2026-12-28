@@ -24,8 +24,8 @@ const DEFS = `<defs>
 <linearGradient id="plank" x2="1"><stop stop-color="#c99c66"/><stop offset="1" stop-color="#bb8c57"/></linearGradient>
 <radialGradient id="glow"><stop stop-color="#ffd38a" stop-opacity=".62"/><stop offset="1" stop-color="#ffb45a" stop-opacity="0"/></radialGradient>
 <radialGradient id="lit"><stop stop-color="#ffe3a3"/><stop offset=".55" stop-color="#f58d3d"/><stop offset="1" stop-color="#a8452f"/></radialGradient>
-<radialGradient id="dimlamp"><stop stop-color="#87564a"/><stop offset="1" stop-color="#5a3632"/></radialGradient>
-<radialGradient id="bulb"><stop stop-color="#fffdf2"/><stop offset="1" stop-color="#ffd98f"/></radialGradient><radialGradient id="hush" cx=".5" cy=".62" r=".72"><stop offset=".35" stop-color="#1c1009" stop-opacity="0"/><stop offset="1" stop-color="#1c1009" stop-opacity=".5"/></radialGradient><clipPath id="glass"><rect x="268" y="262" width="232" height="238"/></clipPath>
+<radialGradient id="dimlamp"><stop stop-color="#a06a58"/><stop offset="1" stop-color="#6e443b"/></radialGradient>
+<radialGradient id="hush" cx=".5" cy=".62" r=".72"><stop offset=".35" stop-color="#1c1009" stop-opacity="0"/><stop offset="1" stop-color="#1c1009" stop-opacity=".5"/></radialGradient><clipPath id="glass"><rect x="268" y="262" width="232" height="238"/></clipPath>
 </defs>`;
 
 const cn = n => { const d = '零一二三四五六七八九'; return n < 10 ? d[n] : n > 99 ? String(n) : (n < 20 ? '' : d[Math.floor(n / 10)]) + '十' + (n % 10 ? d[n % 10] : ''); };
@@ -33,8 +33,12 @@ const cn = n => { const d = '零一二三四五六七八九'; return n < 10 ? d[
 const persimmon = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#d9763a"/><path d="M${x - r * .55} ${y - r * .8}q${r * .55}-${r * .35} ${r * 1.1} 0-${r * .3} ${r * .5}-${r * .55} ${r * .35}-${r * .3} ${r * .1}-${r * .55}-${r * .35}z" fill="#6f7a4c"/>`;
 const print = `<g transform="translate(1078 60)"><rect x="4" y="5" width="176" height="150" fill="#2a1810" opacity=".35"/><rect width="176" height="150" fill="#6b3f27"/><rect x="9" y="9" width="158" height="132" fill="#f0e2c4"/><path d="M30 30q44 4 62 26t46 20M92 56q10-16 28-20" stroke="#6b4a35" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M58 34q14-14 26-4-10 12-26 4zM118 36q12-12 24-3-9 12-24 3z" fill="#8a9360"/>${persimmon(74, 78, 17)}${persimmon(112, 98, 19)}${persimmon(76, 114, 14)}</g>`;
 const hills = `<g transform="translate(1282 82)"><rect x="4" y="5" width="98" height="128" fill="#2a1810" opacity=".35"/><rect width="98" height="128" fill="#3a251a"/><rect x="6" y="6" width="86" height="116" fill="#ece0c6"/><circle cx="62" cy="40" r="13" fill="#a8452f"/><path d="M6 84Q26 52 44 70T92 62V122H6z" fill="#93a5a1"/><path d="M6 100Q34 76 58 92T92 88V122H6z" fill="#5f7c84"/><path d="M6 114Q40 98 92 110V122H6z" fill="#3d5560"/></g>`;
-// 右边墙上的壁灯：黄铜灯臂，奶白圆灯罩。画在最上层，墙角压暗时它还是亮的
-const wallLamp = `<g transform="translate(1492 112)" pointer-events="none"><circle cx="-6" cy="8" r="190" fill="url(#glow)" opacity=".8"/><rect x="30" y="-8" width="12" height="62" rx="6" fill="#b98a4e"/><path d="M36 38Q-6 52-6 30" fill="none" stroke="#b98a4e" stroke-width="6" stroke-linecap="round"/><path d="M-20 26H8L4 36H-16z" fill="#a37740"/><circle cx="-6" cy="2" r="30" fill="#fff0cd"/><circle cx="-6" cy="2" r="30" fill="url(#bulb)"/></g>`;
+// 右边墙上斜挂的一把琵琶，只是装饰，点不开
+const pipa = `<g transform="translate(1474 146) rotate(54) scale(.9)" pointer-events="none"><path d="M6 8C-34 8-48 34-42 60-36 84-16 92 6 92 28 92 48 84 54 60 60 34 46 8 18-22L16-92H-4L-6-22C-22-4-34 14-42 40z" fill="#1c1009" opacity=".35"/>
+  <path d="M-9-24C-14-2-44 22-44 54-44 80-24 90 0 90 24 90 44 80 44 54 44 22 14-2 9-24L7-96H-7z" fill="#6b3a22"/><path d="M-6-18C-11 4-37 26-37 54-37 75-20 83 0 83 20 83 37 75 37 54 37 26 11 4 6-18z" fill="#c9975a"/>
+  <path d="M-7-94Q-8-112 4-118 14-120 13-111 7-108 7-94z" fill="#6b3a22"/><g stroke="#e4d3b0" stroke-width="5" stroke-linecap="round"><path d="M-8-100h-11M-8-86h-11M8-93h11M8-79h11"/></g>
+  <g stroke="#f0dfba" stroke-width="3" stroke-linecap="round"><path d="M-6-62H6M-6-50H6M-6-38H6M-7-26H7M-9-12H9M-11 0H11M-12 12H12"/></g><rect x="-17" y="58" width="34" height="8" rx="3" fill="#6b3a22"/>
+  <g stroke="#fff3d6" stroke-opacity=".75" stroke-width="1.2"><path d="M-4-92L-9 60M-1.5-92L-3 60M1.5-92L3 60M4-92L9 60"/></g><path d="M-24 34q-4 9 0 18M24 34q4 9 0 18" stroke="#6b3a22" stroke-width="3" fill="none" stroke-linecap="round"/></g>`;
 
 function room() {
   const bokeh = [[290, 430, 15, '#ffcf7a'], [335, 455, 10, '#e8b06a'], [380, 420, 19, '#ffdf9e'], [430, 452, 12, '#e8c88e'], [472, 425, 16, '#ffb86b'], [318, 400, 7, '#fff0c9'], [452, 392, 8, '#e8b06a']];
@@ -163,7 +167,13 @@ function dish(name, done) {
 const lantern = (i, on) => `<g class="lantern" transform="translate(${i * 104} 0)"><path d="M0-62v26" stroke="#2a1810" stroke-width="4"/>${on ? '<circle cy="16" r="98" fill="url(#glow)" class="flick"/>' : ''}<rect x="-20" y="-38" width="40" height="11" rx="3" fill="#2a1810"/><ellipse cy="16" rx="40" ry="46" fill="url(#${on ? 'lit' : 'dimlamp'})"/><g fill="none" stroke="${on ? '#a8371f' : '#432624'}" stroke-opacity=".5" stroke-width="2.5"><path d="M-33-8q33 9 66 0M-39 8q39 10 78 0M-39 25q39 10 78 0M-32 41q32 8 64 0"/></g><text  y="31" font-size="42" fill="${on ? '#7a1f12' : '#a97a6c'}">${'一二三四'[i]}</text><rect x="-20" y="58" width="40" height="10" rx="3" fill="#2a1810"/><path d="M0 68v20M-5 74v18M5 74v18" stroke="${on ? '#b5523a' : '#6b3f3a'}" stroke-width="3"/></g>`;
 const lanterns = (n) => hot('h-trust', `灯笼：客人信你第 ${n} 档`, 92, 100, `<rect x="-52" y="-66" width="420" height="170" fill="transparent"/>${lines(4, i => lantern(i, i < n))}`);
 
-const calendar = (n) => hot('h-scene', `挂历：第 ${n} 晚`, 46, 268, `<path d="M70-26L22 6M70-26l48 32" stroke="#2a1810" stroke-width="3"/><circle cx="70" cy="-28" r="6" fill="#c9a062"/><rect x="5" y="9" width="140" height="180" rx="3" fill="#2a1810" opacity=".35"/><rect y="4" width="140" height="180" rx="3" fill="#fbf1da"/><rect y="4" width="140" height="42" fill="#a8452f"/><g fill="#fbf1da"><circle cx="30" cy="12" r="4"/><circle cx="110" cy="12" r="4"/></g><text x="70" y="36" font-size="22" fill="#fbf1da" >开张以来</text><text x="70" y="124"  font-size="${n > 10 ? 58 : 84}" fill="#4a2a1e">${cn(n)}</text><text x="70" y="166"  font-size="26" fill="#8a5a41">第${cn(n)}晚</text><path d="M112 184l28-26v26z" fill="#e3d2ae"/>`);
+const calendar = (n) => hot('h-scene', `挂历：第 ${n} 晚`, 46, 268, `<path d="M70-28L14 2M70-28l56 30" stroke="#2a1810" stroke-width="3"/><circle cx="70" cy="-28" r="6" fill="#c9a062"/>
+  <rect x="5" y="8" width="140" height="196" rx="2" fill="#1c1009" opacity=".35"/><path d="M4 190h132v8H4z" fill="#cdb88e"/><path d="M2 184h136v9H2z" fill="#dfcda5"/><rect y="4" width="140" height="183" fill="#f4e7c9"/>
+  <rect x="6" y="12" width="128" height="169" fill="none" stroke="#a8452f" stroke-width="2.5"/><rect x="11" y="17" width="118" height="159" fill="none" stroke="#a8452f" stroke-opacity=".55" stroke-width="1.2"/>
+  <rect x="16" y="22" width="108" height="50" fill="#3d5560"/><circle cx="96" cy="39" r="10" fill="#f0d79c"/><path d="M16 60Q36 40 56 54T96 52 124 58V72H16z" fill="#5f7c84"/><path d="M16 68Q48 54 78 64T124 64V72H16z" fill="#8fa6a8"/><path d="M34 36h22M44 42h20" stroke="#e8d9b4" stroke-opacity=".6" stroke-width="3" stroke-linecap="round"/>
+  <text x="70" y="${n > 10 ? 134 : 142}" font-size="${n > 10 ? 44 : 74}" fill="#3f2419">${cn(n)}</text><text x="27" y="122" font-size="21" fill="#a8452f">第</text><text x="113" y="122" font-size="21" fill="#a8452f">晚</text>
+  <path d="M22 154H118" stroke="#a8452f" stroke-opacity=".55" stroke-width="1.2"/><text x="70" y="171" font-size="15" fill="#7d5a41">开张以来</text>
+  <rect x="-6" y="-2" width="152" height="11" rx="5" fill="#6b3a22"/><circle cx="-6" cy="3.5" r="7" fill="#c9a062"/><circle cx="146" cy="3.5" r="7" fill="#c9a062"/>`);
 
 // 线装的日记本：蓝布封面、白题签、右边缝线
 const book = () => hot('h-diary', '日记本：客人记得的事', 22, 654, `<rect x="-8" y="-24" width="246" height="126" fill="transparent"/><ellipse cx="112" cy="92" rx="126" ry="11" fill="#6b3c1f" opacity=".4"/>
@@ -192,7 +202,7 @@ function menuBoard(menu) {
 
 const spot = (i, n) => n === 1 ? 0 : (i - (n - 1) / 2) * Math.min(112, 180 / (n - 1));
 const drawWall = (s, g) => DEFS + room() + SEATS.map(x => `<g class="pend" transform="translate(${x} 0)"><ellipse cy="250" rx="250" ry="250" fill="url(#glow)" style="opacity:var(--glow)"/></g>`).join('')
-  + lanterns(g.trust) + calendar(s.night) + sign(s.closed) + menuBoard(s.menu) + `<rect width="1600" height="700" fill="url(#hush)" pointer-events="none"/>` + wallLamp;
+  + sign(s.closed) + menuBoard(s.menu) + pipa + `<rect width="1600" height="700" fill="url(#hush)" pointer-events="none"/>` + lanterns(g.trust) + calendar(s.night);
 // 柜台上的：在客人前面。fresh 是刚端上来的菜，会从我们这边滑过去
 function drawCounter(s, fresh = {}) {
   const taken = s.guests.map((g, i) => { const t = g.table.slice(-3); return t.map((d, j) => `<g transform="translate(${SEATS[i] + spot(j, t.length)} 742)"><g class="dish${fresh.key === g.key && fresh.names.includes(d.name) ? ' fresh' : ''}"><title>${d.name}${d.done ? '（吃完了）' : ''}</title><g transform="scale(${t.length > 2 ? .78 : 1.05})">${dish(d.name, d.done)}</g></g></g>`).join(''); }).join('');
