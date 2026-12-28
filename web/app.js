@@ -48,11 +48,11 @@ function mood(m) {
   e.dataset.mood = m; pose(cur, m === 'thinking' && eating(cur) ? 'eat' : 'rest');
 }
 if (!still) {
-  setInterval(() => S?.guests.forEach(g => setTimeout(() => {              // 眨眼：每位客人错开一点
+  setInterval(() => S?.guests?.forEach(g => setTimeout(() => {              // 眨眼：每位客人错开一点
     const e = who(g.key); if (!e || e.dataset.mood === 'talking' || e.dataset.pose === 'eat') return;
     pose(g.key, 'blink'); setTimeout(() => e.dataset.pose === 'blink' && pose(g.key, 'rest'), 130);
   }, Math.random() * 1800)), 4200);
-  setInterval(() => S?.guests.forEach(g => {                               // 桌上还有没吃完的（甜点和饮料不用筷子，不算），就隔一会儿吃两口
+  setInterval(() => S?.guests?.forEach(g => {                               // 桌上还有没吃完的（甜点和饮料不用筷子，不算），就隔一会儿吃两口
     const e = who(g.key); if (!e || e.dataset.mood || !eating(g.key)) return;
     pose(g.key, 'eat'); setTimeout(() => !e.dataset.mood && pose(g.key, 'rest'), 3200);
   }), 9000);
