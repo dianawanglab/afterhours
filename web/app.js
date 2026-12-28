@@ -134,9 +134,9 @@ const PANELS = {
   view() {                               // 每晚只列新想到的；原样留下来的旧看法不重复写，标一句「现在还这么想」
     const why = b => { const l = b.map(i => G().diary[i]).filter(Boolean); return `因为：${l.slice(0, 2).map(e => `第 ${e.night} 晚「${esc(e.text)}」`).join('；')}${l.length > 2 ? `，还有 ${l.length - 2} 条日记` : ''}`; };
     const now = G().view, held = new Set(now?.看法.map(x => x.一句)), nights = now ? [...G().pastViews, now].reverse() : [];
-    open('view', `<h2>${esc(G().name)}没说出口的话</h2><p class="hint">每晚回家路上，她会回想今晚，琢磨<b>你是个什么样的人</b>，嘴上不会说，被招财猫听见了。每一句都要在日记里找得到根据，找不到的不算。</p>${nights.map(v => {
+    open('view', `<h2>${esc(G().name)}没说出口的话</h2><p class="hint">每晚回家路上，她会回想今晚，琢磨<b>你是个什么样的人</b>，嘴上不会说，被招财猫听见了。每一句都要在日记里找得到根据，找不到的不算。<br><b>亮的</b>是她现在的看法，跟你说话时会带着；<b>暗的</b>是以前的看法，已经被新的换掉了。</p>${nights.map(v => {
       const fresh = v.看法.filter(x => Array.isArray(x.根据));
-      return `<h3>第 ${v.night} 晚${fresh.length ? '，她新想到' : '，没有改主意'}</h3>` + fresh.map(x => `<div class="slip${held.has(x.一句) ? '' : ' old'}"><p>${esc(x.一句)}</p><small>${why(x.根据)}</small>${held.has(x.一句) ? '<small class="held">现在还这么想</small>' : ''}</div>`).join('');
+      return `<h3>第 ${v.night} 晚${fresh.length ? '，她新想到' : '，没有改主意'}</h3>` + fresh.map(x => `<div class="slip${held.has(x.一句) ? '' : ' old'}"><p>${esc(x.一句)}</p><small>${why(x.根据)}</small>${held.has(x.一句) ? '<small class="held">现在还这么想</small>' : '<small class="held">后来换成了新的想法</small>'}</div>`).join('');
     }).join('') || '<div class="slip"><p>猫还没听见什么。等今晚打了烊，她回去路上会想想你。</p></div>'}`);
   },
   scene() {

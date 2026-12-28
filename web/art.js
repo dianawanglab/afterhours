@@ -188,7 +188,7 @@ const book = () => hot('h-diary', '日记本：客人记得的事', 22, 640, `<r
 <path d="M120-2l-3 82 5 24 6-8 7 6-7-24z" fill="#a8452f"/>
 <g transform="translate(150 74) rotate(-24)"><rect width="96" height="8" rx="4" fill="#2a2320"/><path d="M0 0l-15 4 15 4z" fill="#d6a243"/><rect x="60" width="5" height="8" fill="#d6a243"/></g>`);
 
-const JARS = [['盐', '#f3ede0', '#8b9a94'], ['糖', '#d9a35c', '#a8643a'], ['酱油', '#40201a', '#a8371f'], ['七味', '#a8452f', '#7a2f22']];
+const JARS = [['盐', '#f3ede0', '#8b9a94'], ['糖', '#d9a35c', '#a8643a'], ['酱油', '#40201a', '#a8371f'], ['五香', '#a8452f', '#7a2f22']];
 const jar = ([t, c, cap], i) => `<g transform="translate(${i * 62} 0)">${i === 2
   ? `<path d="M6 0h22v-20l8-6v-7H16v7L6-20z" fill="${cap}" transform="translate(3 0)"/><path d="M8 0h30q12 12 12 30v42q0 7-7 7H3q-7 0-7-7V30Q-4 12 8 0z" fill="${c}"/>`
   : i === 3 ? `<path d="M2-24h42q6 0 6 8V2H-4v-18q0-8 6-8z" fill="${cap}"/><path d="M-4 2h54v70q0 7-7 7H3q-7 0-7-7z" fill="${c}"/><circle cx="23" cy="-13" r="4" fill="#f3d58c"/>`
