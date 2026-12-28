@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>小馆 After Hours</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ma-shan-zheng@5/index.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,13 +14,10 @@
     <svg id="shop" viewBox="0 0 1600 900" role="group" aria-label="小馆店内"><g id="wall"></g><g id="bar"></g><g id="guests"></g><g id="counter"></g></svg>
     <div id="gossip" aria-live="polite"></div>
     <div id="dark"></div>
-    <div id="plates"></div>
   </div>
   <div id="thoughts" aria-hidden="true"></div>
   <section id="talk" hidden>
-    <button id="back" type="button">回看</button>
-    <p id="you"></p>
-    <p id="line" aria-live="polite"></p>
+    <div class="say"><b id="name"></b><p id="you"></p><p id="line" aria-live="polite"></p><button id="back" type="button">回看</button></div>
     <form id="form">
       <button id="up" type="button" hidden></button>
       <input id="text" autocomplete="off" maxlength="300" aria-label="跟她说点什么" placeholder="跟她说点什么……">

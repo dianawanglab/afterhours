@@ -23,20 +23,19 @@ function toast(t) { $('#toast').textContent = t; clearTimeout(toastTimer); toast
 function draw(fresh) {
   $('#wall').innerHTML = drawWall(S, G()); $('#bar').innerHTML = counter(); $('#counter').innerHTML = drawCounter(S, fresh);
   if ($('#guests').children.length !== S.guests.length) $('#guests').innerHTML = S.guests.map(guestSVG).join('');
-  $('#plates').innerHTML = S.guests.map(plateHTML).join('');
   $('#stage').classList.toggle('closed', S.closed); $('#talk').hidden = S.closed;
   focus();
 }
 // 换一位客人说话：别人暗一点，对话框的小尖角指着她，灯笼换成她的
 function focus() {
-  document.querySelectorAll('.guest,.plate').forEach(e => e.classList.toggle('on', e.dataset.key === cur));
+  document.querySelectorAll('.guest').forEach(e => e.classList.toggle('on', e.dataset.key === cur));
   $('#talk').style.setProperty('--at', SEATS[S.guests.findIndex(g => g.key === cur)] / 16 + '%');
-  $('#text').placeholder = `跟${G().name}说点什么……`;
+  $('#name').textContent = G().name; $('#text').placeholder = `跟${G().name}说点什么……`;
   $('#up').hidden = !G().wanted.length; $('#up').textContent = '端上 ' + G().wanted.join('、');
 }
 function show() {                        // 对话框里放她今晚最后说的那句
   const last = mine().at(-1);
-  $('#you').textContent = last ? (last.player.startsWith('（') ? '' : '你：') + last.player : `第 ${S.night} 晚${S.demo ? `（演示：你们已经认识 ${S.night - 1} 晚了）` : ''}`;
+  $('#you').textContent = '';
   $('#line').innerHTML = acts(last ? last.reply : G().opening);
 }
 function pick(key) { if (busy || S.closed || key === cur) return; typing++; cur = key; $('#thoughts').innerHTML = ''; draw(); show(); $('#text').focus({ preventScroll: true }); }
@@ -76,7 +75,7 @@ function type(text) {                    // 一个字一个字地说
     if (id !== typing) return done();
     const said = chars.slice(0, n).join(''), acting = said.lastIndexOf('（') > said.lastIndexOf('）');
     pose(cur, !acting && n % 6 < 3 ? 'talk' : 'rest');                      // 写动作的时候嘴不动
-    $('#line').innerHTML = acts(chars.slice(0, n).join('').replace(/（[^）]*$/, m => m + '）').replace(/（）$/, ''));
+    $('#line').innerHTML = acts(chars.slice(0, n).join('').replace(/（[^）]*$/, m => m + '）').replace(/（）$/, '')); $('#line').scrollTop = 1e6;
     if (n++ < chars.length) return setTimeout(step, 34);
     mood(''); done();
   })());
@@ -96,13 +95,13 @@ async function speak(path, body, shown) {
     const { result, state } = await api(path, { ...body, to: cur });
     S = state; draw();
     if (result.kind === '回话') {
-      picked[cur] = result.picked; $('#you').textContent = shown;
+      picked[cur] = result.picked; $('#you').textContent = '';
       const top = [...result.picked].sort((a, b) => b.total - a.total).slice(0, 2);
-      $('#thoughts').style.left = SEATS[S.guests.findIndex(g => g.key === cur)] / 16 + 6.4 + '%';
+      $('#thoughts').style.left = SEATS[S.guests.findIndex(g => g.key === cur)] / 16 + 6.8 + '%';
       $('#thoughts').innerHTML = top.map((m, i) => `<p style="animation-delay:${i * .4}s"><b>想起第 ${m.night} 晚</b>${esc(m.text.length > 24 ? m.text.slice(0, 23) + '…' : m.text)}</p>`).join('');
       await type(result.reply);
     } else {
-      mood(''); $('#line').innerHTML = `<i>${{ 没接话: '（没接话。换句话试试？）', 没上成: '（没找到要上的菜。点墙上的菜单试试）' }[result.kind] || '（没连上模型，这句没算。再说一次试试）'}</i>`;
+      mood(''); $('#you').textContent = ''; $('#line').innerHTML = `<i>${{ 没接话: '（没接话。换句话试试？）', 没上成: '（没找到要上的菜。点墙上的菜单试试）' }[result.kind] || '（没连上模型，这句没算。再说一次试试）'}</i>`;
       if (body.text) $('#text').value = body.text;
     }
   } catch (e) { S = await api('state').catch(() => S); draw(); mood(''); show(); toast(e.message); if (body.text) $('#text').value = body.text; }
@@ -236,7 +235,7 @@ document.addEventListener('click', e => {
   if (!t) return;
   if (t.dataset.dish && t.closest('.s-menu')) return busy ? 0 : order(t.dataset.dish);
   if (t.closest('.guest')) return pick(t.closest('.guest').dataset.key);
-  if (t.classList.contains('pick')) return pick(t.dataset.key);
+  const tag = e.target.closest('.tag[data-dish]'); if (tag) return busy ? 0 : order(tag.dataset.dish);
   if (t.id.startsWith('h-')) return busy ? 0 : PANELS[t.id.slice(2)]();
   if (t.classList.contains('x') || t.id === 'no') return shut();
   if (t.dataset.layer) return taste(+t.dataset.layer);
