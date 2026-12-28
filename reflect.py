@@ -69,10 +69,11 @@ class Impression:
         self.now = data.get("now")            # {"night": 3, "看法": [{"一句", "根据"}]}；还没反思过就是 None
         self.history = data.get("history", [])
         self.trust = data.get("trust", 1)     # 信任第几档，从第 1 档开始
+        self.log = data.get("log", [])        # 每晚信任怎么变的、因为老板做了什么（12-28 加：网页点灯笼时看）
 
     def save(self):
         self.file.parent.mkdir(parents=True, exist_ok=True)
-        self.file.write_text(json.dumps({"now": self.now, "history": self.history, "trust": self.trust}, ensure_ascii=False, indent=2),
+        self.file.write_text(json.dumps({"now": self.now, "history": self.history, "trust": self.trust, "log": self.log}, ensure_ascii=False, indent=2),
                              encoding="utf-8")
 
     def as_text(self):
@@ -165,6 +166,7 @@ class Impression:
             self.trust = min(self.ceiling(times_met), self.trust + 1)
         self.trust = min(self.trust, max(before, self.ceiling(times_met)))   # 不会因为上限往下拽
         change = {"信任": [before, self.trust], "上限": self.ceiling(times_met), "老板做的事": checked}
+        self.log.append({"night": night, **change})
         if not kept:                           # 一句有根据的看法都没有：保持原来的看法，信任照样按老板做的事算
             self.save()
             return None, dropped, change

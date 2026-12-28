@@ -1,0 +1,159 @@
+// 小馆里看得见的东西都画在这里（全是代码画的 SVG，没有图片）。以后有了阿梅的立绘，换掉 amei() 就行。
+const lines = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+const hot = (id, label, x, y, inner) =>
+  `<g class="hot" id="${id}" role="button" tabindex="0" aria-label="${label}"><g transform="translate(${x} ${y})">${inner}</g></g>`;
+
+const DEFS = `<defs>
+<linearGradient id="wall" x2="0" y2="1"><stop stop-color="#5b3b2b"/><stop offset="1" stop-color="#8a5b3c"/></linearGradient>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#141d3d"/><stop offset="1" stop-color="#3a3f6b"/></linearGradient>
+<linearGradient id="top" x2="0" y2="1"><stop stop-color="#d69a5c"/><stop offset="1" stop-color="#b87843"/></linearGradient>
+<linearGradient id="front" x2="0" y2="1"><stop stop-color="#7a4a2c"/><stop offset="1" stop-color="#4b2c1c"/></linearGradient>
+<linearGradient id="plank" x2="1"><stop stop-color="#e2b77c"/><stop offset="1" stop-color="#cf9d60"/></linearGradient>
+<radialGradient id="glow"><stop stop-color="#ffd38a" stop-opacity=".62"/><stop offset="1" stop-color="#ffb45a" stop-opacity="0"/></radialGradient>
+<radialGradient id="lit"><stop stop-color="#ffe3a3"/><stop offset=".55" stop-color="#f58d3d"/><stop offset="1" stop-color="#cf4a2a"/></radialGradient>
+<radialGradient id="dimlamp"><stop stop-color="#87564a"/><stop offset="1" stop-color="#5a3632"/></radialGradient>
+<linearGradient id="skin" x2="1" y2="1"><stop stop-color="#fbd9b8"/><stop offset="1" stop-color="#efb890"/></linearGradient>
+<linearGradient id="hair" x2="1" y2="1"><stop stop-color="#4a3030"/><stop offset="1" stop-color="#241619"/></linearGradient>
+<linearGradient id="coat" x2="1" y2="1"><stop stop-color="#8ba183"/><stop offset="1" stop-color="#5f7a62"/></linearGradient>
+<clipPath id="glass"><rect x="268" y="262" width="232" height="238"/></clipPath>
+</defs>`;
+
+function room() {
+  const bokeh = [[290, 430, 15, '#ffcf7a'], [335, 455, 10, '#f58f6c'], [380, 420, 19, '#ffdf9e'], [430, 452, 12, '#8fb8e8'], [472, 425, 16, '#ffb86b'], [318, 400, 7, '#fff0c9'], [452, 392, 8, '#f58f6c']];
+  return `<rect width="1600" height="900" fill="url(#wall)"/>
+  ${lines(17, i => `<path d="M${i * 100} 300V620" stroke="#4a2e20" stroke-opacity=".28" stroke-width="3"/>`)}
+  <rect y="500" width="1600" height="130" fill="#4f3021"/><rect y="494" width="1600" height="12" fill="#7b4e32"/>
+  ${lines(27, i => `<path d="M${i * 62} 508V630" stroke="#3a2217" stroke-width="3"/>`)}
+  <rect width="1600" height="34" fill="#3b2318"/><rect y="34" width="1600" height="7" fill="#2a1810"/>
+  <g clip-path="url(#glass)"><rect x="268" y="262" width="232" height="238" fill="url(#sky)"/>
+    <circle cx="452" cy="306" r="19" fill="#fbeab8"/><circle cx="443" cy="301" r="18" fill="#1b2446"/>
+    <path d="M268 500V404h38v-34h44v52h34v-72h40v44h34v-28h42v134z" fill="#1c2242"/>
+    ${lines(14, i => `<rect x="${278 + (i * 47) % 214}" y="${386 + (i * 29) % 90}" width="6" height="8" fill="#f8cf7c" opacity="${.35 + (i % 3) * .25}"/>`)}
+    ${bokeh.map(([x, y, r, c]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" opacity=".5"/>`).join('')}
+    ${lines(9, i => `<circle class="star" cx="${282 + (i * 61) % 205}" cy="${274 + (i * 37) % 84}" r="${1.6 + i % 2}" fill="#fff0c9"/>`)}</g>
+  <g fill="none" stroke="#3b2318"><rect x="262" y="256" width="244" height="250" stroke-width="14"/><path d="M384 262v238M268 380h232" stroke-width="8"/></g>
+  <rect x="250" y="500" width="268" height="14" rx="3" fill="#8f5d3b"/>
+  <g transform="translate(300 446)"><path d="M0 22h36l-5 32H5z" fill="#c9683f"/><path d="M18 24C6 8 4-8 8-20 16-8 18 4 18 24 20 2 28-10 38-14 36 4 30 16 18 24" fill="#7f9b5b"/></g>
+  <g><rect x="572" y="262" width="436" height="380" fill="#3b2318"/><rect x="586" y="276" width="408" height="366" fill="#22294d"/>
+    <circle cx="640" cy="470" r="26" fill="#ffcf7a" opacity=".28"/><circle cx="940" cy="450" r="34" fill="#f58f6c" opacity=".24"/><circle cx="975" cy="520" r="18" fill="#ffdf9e" opacity=".3"/>
+    <path d="M790 276v366M586 520h408" stroke="#3b2318" stroke-width="10"/></g>
+  <g class="noren">${['小', '馆', '夜'].map((t, i) => `<g><path d="M${584 + i * 138} 268h134v128q-32 13-67 3t-67 5z" fill="${i % 2 ? '#2f4a78' : '#35528a'}"/><path d="M${584 + i * 138} 268h134v13H${584 + i * 138}z" fill="#213761"/>${i === 1 ? '' : `<text x="${651 + i * 138}" y="358" class="brush" font-size="66" fill="#f6ead0">${i ? '馆' : '小'}</text>`}</g>`).join('')}</g>
+  <rect x="566" y="258" width="448" height="12" rx="6" fill="#a36e43"/>
+  <g transform="translate(1052 352)"><rect y="112" width="306" height="13" fill="#a36e43"/><path d="M18 125v20M286 125v20" stroke="#6b4329" stroke-width="7"/>
+    ${[[8, 34, 92, '#587a5d'], [48, 28, 78, '#9a4a35'], [84, 36, 100, '#36506e'], [130, 30, 84, '#c69045'], [168, 34, 94, '#6d4a63']].map(([x, w, h, c]) => `<g transform="translate(${x} ${112 - h})"><rect x="${w * .3}" width="${w * .4}" height="26" rx="3" fill="${c}"/><path d="M0 ${h}V38q0-12 ${w * .3}-16h${w * .4}q${w * .3} 4 ${w * .3} 16v${h - 38}z" fill="${c}"/><rect x="3" y="48" width="${w - 6}" height="26" fill="#f3e3c3"/><path d="M5 40v${h - 46}" stroke="#fff" stroke-opacity=".28" stroke-width="3"/></g>`).join('')}
+    <g transform="translate(222 70)"><path d="M0 0h32v20q0 22-16 22T0 20z" fill="#efe1c8"/><path d="M0 8h32" stroke="#5a7ba6" stroke-width="5"/></g><g transform="translate(264 76)"><path d="M0 0h30v14q0 22-15 22T0 14z" fill="#d9825a"/></g></g>`;
+}
+
+const counter = () => `<rect y="612" width="1600" height="92" fill="url(#top)"/><path d="M0 616h1600" stroke="#f3c78c" stroke-width="5" opacity=".7"/>
+  <g stroke="#a3683a" stroke-opacity=".45" stroke-width="3" fill="none"><path d="M0 646q340-14 700 2t900-6M0 676q500 12 880-2t720 6M180 662q90-9 190 0M1120 690q160-10 300 0"/></g>
+  <rect y="704" width="1600" height="196" fill="url(#front)"/><rect y="704" width="1600" height="12" fill="#8f5a35"/>${lines(12, i => `<path d="M${60 + i * 136} 716v184" stroke="#37200f" stroke-opacity=".5" stroke-width="4"/>`)}`;
+
+function amei() {
+  const eye = x => `<g transform="translate(${x} 20)"><g class="eye"><ellipse rx="13" ry="14" fill="#fffaf2"/><g class="iris"><ellipse cy="1" rx="9.5" ry="12.5" fill="#54342b"/><ellipse cy="5" rx="6" ry="6" fill="#8a5a41"/><circle cx="3.5" cy="-4" r="3.6" fill="#fff"/></g></g><path class="lid" d="M-17 -5Q-3 -20 16 -7${x > 0 ? 'l5-4' : 'M-17 -5l-5-3'}" stroke="#2c1a1b" stroke-width="5" fill="none" stroke-linecap="round"/></g>`;
+  return `<g id="amei" transform="translate(790 408)"><g class="breath">
+  <ellipse cx="36" cy="-112" rx="46" ry="38" fill="url(#hair)"/><path d="M4-118q28-26 62-10M12-100q30-16 58-2" stroke="#6b4742" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M-22-138L98-92" stroke="#c98d3d" stroke-width="7" stroke-linecap="round"/><circle cx="-24" cy="-139" r="9" fill="#d8573f"/><path d="M-30-130l-5 22" stroke="#e5b45c" stroke-width="2.5"/><circle cx="-36" cy="-105" r="4.5" fill="#f3d58c"/>
+  <path d="M-92 20C-104-70-54-112 0-112S104-70 92 20q-6 34-22 44H-70q-16-10-22-44z" fill="url(#hair)"/>
+  <path d="M-184 250C-184 158-116 130-40 116h80c76 14 144 42 144 134z" fill="url(#coat)"/>
+  <path d="M-44 114L0 178 44 114l8 136H-52z" fill="#f4e6cf"/><path d="M-46 112q-22 10-30 28l54 78M46 112q22 10 30 28l-54 78" fill="#a9bb9c" stroke="#55705a" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M96 166h44v34q-22 9-44 0z" fill="#708b70" stroke="#55705a" stroke-width="2.5"/><circle cx="118" cy="176" r="4" fill="#e9d9b8"/>
+  <path d="M-27 66h54v46q-27 26-54 0z" fill="#e3a57e"/>
+  <circle cx="-82" cy="20" r="15" fill="#efb890"/><circle cx="82" cy="20" r="15" fill="#e6aa82"/><circle cx="84" cy="36" r="4" fill="#f0cf83"/>
+  <path d="M-79-12C-82 58-46 102 0 104S82 58 79-12C74-78-74-78-79-12z" fill="url(#skin)"/>
+  <ellipse cx="-49" cy="50" rx="16" ry="9" fill="#f08e74" opacity=".42"/><ellipse cx="49" cy="50" rx="16" ry="9" fill="#f08e74" opacity=".42"/>
+  ${eye(-34)}${eye(34)}
+  <path class="brow" d="M-54-14q16-10 34-3M20-17q18-7 34 3" stroke="#3a2424" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M-2 40q-5 7 3 9" stroke="#cf8b67" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path class="mouth" d="M-13 70q14 8 27-3" stroke="#a6473a" stroke-width="4.5" fill="none" stroke-linecap="round"/><ellipse class="mouth-open" cy="71" rx="10" ry="7" fill="#99392f"/>
+  <path d="M-90 26C-106-74-48-116 8-112c66 4 98 54 84 138-6-30-14-50-30-64-2 14-8 23-16 29 2-18-2-31-10-42-28 32-70 44-104 42-12 8-18 20-22 35z" fill="url(#hair)"/>
+  <path d="M-60-60q26-36 70-36M-70-40q8-18 20-28" stroke="#7a5550" stroke-width="5" fill="none" stroke-linecap="round" opacity=".75"/>
+  <path d="M-86 18q-6 34 4 60M88 16q7 32-2 56" stroke="#2f1d1f" stroke-width="6" fill="none" stroke-linecap="round"/></g></g>`;
+}
+// 手在柜台上面，所以和身子分开画；.eat 的时候筷子会动
+const hands = () => `<g transform="translate(790 408)"><path d="M-186 262q8-54 44-66l70 32q14 8 4 20l-20 18z" fill="#6d8a6e"/><path d="M-82 232q28-4 40 7t-6 19-44 4z" fill="#f3c39c"/>
+  <g class="arm"><g stroke-linecap="round"><path d="M64 236L-34 196" stroke="#7a3b2a" stroke-width="6"/><path d="M66 246L-36 210" stroke="#8d4a33" stroke-width="6"/></g><path d="M186 262q-8-54-44-66l-64 28q-16 8-6 22l20 18z" fill="#5f7a62"/><path d="M86 226q-30-6-42 6t8 20 44 4z" fill="#efb890"/><path d="M50 234q12-4 22 0M50 244q12-3 22 0" stroke="#d6936d" stroke-width="2.5" fill="none"/></g></g>`;
+
+// ---- 菜：每一类一个样子，颜色跟着菜变 ----
+const LOOK = {
+  红烧牛肉面: ['碗', '#a8431f', 'noodle'], 越南牛肉河粉: ['碗', '#e0b980', 'noodle'], 阳春面: ['碗', '#e8c581', 'noodle'], 水煮牛肉: ['碗', '#c5321d', 'chili'], 麻婆豆腐: ['碗', '#bf4322', 'cube'],
+  关东煮: ['碗', '#d8a960', 'oden'], 一人份寿喜烧: ['锅', '#7d4524', 'oden'], 韩式石锅拌饭: ['锅', '#f1e4c8', 'bibim'], 茶泡饭: ['碗', '#cfd69c', 'rice'], 米饭: ['碗', '#fffaf0', 'rice'],
+  照烧鸡腿饭: ['盘', '#a7562a', 'meat'], 鳗鱼饭: ['盘', '#8f4321', 'meat'], 咖喱饭: ['盘', '#c98422', 'curry'], 西班牙海鲜饭: ['盘', '#eab13c', 'paella'], 寿司手卷: ['盘', '#2d4637', 'roll'],
+  奶油培根意面: ['盘', '#f3dfae', 'pasta'], 千层面: ['盘', '#c9522d', 'slab'], 红烧小排: ['盘', '#8a3a20', 'meat'], 广式肠粉: ['盘', '#f6ecd9', 'roll2'], 饺子: ['盘', '#f3dcae', 'gyoza'],
+  薯条: ['盘', '#f2bf49', 'fries'], 汉堡: ['盘', '#d68b3c', 'burger'], 蒜蓉炒青菜: ['盘', '#5f9148', 'green'], 番茄炒蛋: ['盘', '#e6552f', 'egg'],
+  提拉米苏: ['碟', '#6b4029', 'cake'], 葡式蛋挞: ['碟', '#f2b63f', 'tart'], 冰淇淋厚多士: ['碟', '#d99a4e', 'toast'], 松饼: ['碟', '#d9964a', 'pancake'], 鲜花饼: ['碟', '#edb0ae', 'tart'],
+  手冲咖啡: ['杯', '#4c2a1a', ''], 热茶: ['杯', '#a6b25d', ''], 啤酒: ['玻璃', '#f0b338', ''], 鲜榨果汁: ['玻璃', '#f08a35', ''], 珍珠奶茶: ['玻璃', '#cfa07a', 'pearl'],
+};
+const TOPS = {
+  noodle: '<path d="M-44-4q22-9 44 0t44-1M-38 3q20-8 40 0t36-1" stroke="#f8e2ae" stroke-width="4" fill="none"/><ellipse cx="-18" cy="-6" rx="15" ry="6" fill="#6f331f"/><ellipse cx="7" cy="-8" rx="14" ry="6" fill="#7d3b24"/><path d="M24-7l12 5M30-10l6 8" stroke="#6b9a4a" stroke-width="4" stroke-linecap="round"/>',
+  chili: '<ellipse cx="-20" cy="-3" rx="16" ry="6" fill="#8f4b34"/><ellipse cx="14" cy="-5" rx="18" ry="6" fill="#a05a3e"/><path d="M-34 2l9-5M2 4l9-4M30 0l8-4" stroke="#f04a24" stroke-width="5" stroke-linecap="round"/><circle cx="-4" cy="-6" r="4" fill="#6b9a4a"/>',
+  cube: '<g fill="#fbeedb"><rect x="-32" y="-9" width="17" height="11" rx="2"/><rect x="-8" y="-11" width="17" height="11" rx="2"/><rect x="14" y="-7" width="17" height="11" rx="2"/></g><circle cx="4" cy="4" r="3" fill="#6b9a4a"/>',
+  oden: '<ellipse cx="-24" cy="-6" rx="15" ry="9" fill="#f3e2bb"/><path d="M-4-14l24 0-5 16-14 0z" fill="#b98a5a"/><circle cx="32" cy="-4" r="9" fill="#fdf1d6"/><circle cx="32" cy="-5" r="4" fill="#f0a63a"/>',
+  bibim: '<path d="M-42-2q14-12 28-3l-6 8zM42-2q-14-12-28-3l6 8z" fill="#6b9a4a"/><ellipse cx="0" cy="-5" rx="17" ry="8" fill="#fff8ea"/><circle cy="-6" r="6" fill="#f2a633"/><path d="M-20 4l14-2M12 4l13-3" stroke="#d3532e" stroke-width="5"/>',
+  rice: '<path d="M-42 0Q-28-26 0-28T42 0z" fill="#fffaf0"/><path d="M-22-10l5-2M-3-18l5 1M15-11l5 2" stroke="#e5d8bf" stroke-width="3" stroke-linecap="round"/>',
+  meat: '<path d="M-52-2q8-18 40-16t24 14z" fill="#fffaf0"/><path d="M-22-8q22-22 56-7 14 12-6 14h-42z"/><path d="M-10-10q18-9 36-3" stroke="#fff" stroke-opacity=".4" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="48" cy="-2" r="7" fill="#6b9a4a"/>',
+  curry: '<path d="M-54-2q8-20 42-16l8 16z" fill="#fffaf0"/><path d="M-14-2q6-15 38-13t28 13z"/><rect x="6" y="-12" width="12" height="8" fill="#e6762e"/><rect x="28" y="-10" width="12" height="8" fill="#f1d28a"/>',
+  paella: '<path d="M-54 0q14-18 54-18t54 18z"/><path d="M-24-10q8-13 18-2M8-12q10-11 18 1" stroke="#e55b35" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="-34" cy="-5" r="5" fill="#6b9a4a"/><ellipse cx="38" cy="-5" rx="9" ry="6" fill="#33324a"/>',
+  roll: '<path d="M-42 0l14-30 20 30zM4 0l14-30 20 30z"/><circle cx="-28" cy="-25" r="9" fill="#ef7f58"/><circle cx="18" cy="-25" r="9" fill="#fff"/>',
+  roll2: '<rect x="-46" y="-13" width="90" height="13" rx="6"/><rect x="-38" y="-22" width="76" height="12" rx="6"/><path d="M-30-20q30 12 62 1" stroke="#7d4524" stroke-width="5" fill="none"/>',
+  pasta: '<path d="M-46 0q6-26 46-26T46 0z"/><path d="M-34-6q18-14 34-2t32-3M-22-15q18-8 40 0" stroke="#d9b978" stroke-width="4" fill="none"/><path d="M-12-16l10 5M14-14l9 5" stroke="#b9553d" stroke-width="6"/>',
+  slab: '<rect x="-36" y="-30" width="72" height="30" rx="4"/><path d="M-36-20h72M-36-10h72" stroke="#f3d58c" stroke-width="5"/><path d="M-38-30h76" stroke="#f7e3a7" stroke-width="7" stroke-linecap="round"/>',
+  gyoza: [-34, -10, 14, 38].map(x => `<path d="M${x - 18} 0q4-20 18-20t18 20z"/><path d="M${x - 10}-11l3 5M${x}-14v6M${x + 9}-11l-3 5" stroke="#c98f47" stroke-width="2.5"/>`).join(''),
+  fries: '<g stroke="#f2bf49" stroke-width="8" stroke-linecap="round"><path d="M-30-4l-6-28M-16-4l0-34M0-4l6-32M14-4l0-28M28-4l9-24"/></g><path d="M-38-14h76l-8 14h-60z" fill="#d8573f"/>',
+  burger: '<path d="M-36-22q4-24 36-24t36 24z"/><path d="M-38-20q10 8 19 0t19 0 19 0 19 0v7h-76z" fill="#7fae52"/><rect x="-36" y="-14" width="72" height="8" fill="#6f331f"/><rect x="-36" y="-7" width="72" height="8" rx="4"/><path d="M-14-37l4 2M4-39l4 2M16-32l4 2" stroke="#fbe6bd" stroke-width="3"/>',
+  green: '<path d="M-46 0q4-20 24-14 8-14 24-4 16-10 24 6 14 0 20 12z"/><path d="M-30-3q10-10 20-1M0-5q12-10 24 0" stroke="#a5c97e" stroke-width="4" fill="none"/><circle cx="-4" cy="-10" r="3" fill="#fff4d8"/><circle cx="16" cy="-9" r="3" fill="#fff4d8"/>',
+  egg: '<path d="M-46 0q6-20 30-16 18-12 34 0 20-2 28 16z" fill="#f6c94c"/><path d="M-30-3q10-12 20 0zM2-6q12-10 22 3z"/><circle cx="-4" cy="-12" r="3" fill="#6b9a4a"/>',
+  cake: '<path d="M-32 0v-28h62V0z" fill="#f7e6c5"/><path d="M-32-18h62v7h-62z" fill="#a8744a"/><path d="M-34-34h66v9h-66z"/><circle cx="0" cy="-37" r="5" fill="#3a2119"/>',
+  tart: '<path d="M-42 0l-6-13h34l-6 13zM12 0L6-13h34L34 0z" fill="#c98540"/><ellipse cx="-31" cy="-13" rx="17" ry="6"/><ellipse cx="23" cy="-13" rx="17" ry="6"/><circle cx="-34" cy="-14" r="3" fill="#9a5526"/><circle cx="26" cy="-13" r="3" fill="#9a5526"/>',
+  toast: '<rect x="-32" y="-28" width="64" height="28" rx="5"/><path d="M-32-28h64v7h-64z" fill="#f7deb0"/><circle cx="0" cy="-38" r="15" fill="#fff4dc"/><path d="M-12-32q12 12 24-1" stroke="#8a4b24" stroke-width="4" fill="none"/>',
+  pancake: '<rect x="-36" y="-11" width="72" height="11" rx="5"/><rect x="-34" y="-22" width="68" height="11" rx="5" fill="#e6ab5c"/><rect x="-32" y="-33" width="64" height="11" rx="5"/><rect x="-9" y="-41" width="18" height="9" rx="2" fill="#fbe58e"/><path d="M-20-33q2 14 7 14t4-13" fill="#a9581f"/>',
+};
+function dish(name, done) {
+  const [kind, color, top] = LOOK[name] || ['盘', '#c98422', 'curry'];
+  const shadow = `<ellipse cy="${kind === '杯' || kind === '玻璃' ? 3 : 5}" rx="${{ 碗: 52, 锅: 58, 盘: 74, 碟: 54, 杯: 40, 玻璃: 28 }[kind]}" ry="9" fill="#6b3c1f" opacity=".38"/>`;
+  const steam = done || !['碗', '锅', '杯'].includes(kind) ? '' : `<g class="steam" stroke="#fff3df" stroke-width="5" fill="none" stroke-linecap="round" transform="translate(0 ${kind === '杯' ? -48 : -70})"><path d="M-13 0q-9-13 0-24t0-22"/><path d="M11-3q-9-13 0-24t0-22"/></g>`;
+  if (kind === '杯') return `${shadow}<path d="M26-32q22-2 20 12T22-8" stroke="#f4e9d6" stroke-width="7" fill="none"/><path d="M-30-40h60v22Q30 0 12 0h-24q-18 0-18-18z" fill="#f4e9d6"/><path d="M-30-30h60" stroke="#5a7ba6" stroke-width="5"/><ellipse cy="-40" rx="30" ry="7" fill="#fffaf0"/><ellipse cy="-39" rx="25" ry="5" fill="${done ? '#e6d8bd' : color}"/>${steam}`;
+  if (kind === '玻璃') return `${shadow}<path d="M-25-76h50L19 0h-38z" fill="#fff" fill-opacity=".34"/>${done ? '' : `<path d="M-23-60h46L18-3h-36z" fill="${color}"/>${top ? [-10, 0, 10, -5, 6].map((x, i) => `<circle cx="${x}" cy="${i < 3 ? -9 : -18}" r="5" fill="#3a2119"/>`).join('') : ''}${name === '啤酒' ? '<path d="M-26-62q4-16 14-9 8-10 16 0 12-6 18 9z" fill="#fffaf0"/>' : ''}`}<path d="M-18-66l4 56" stroke="#fff" stroke-opacity=".6" stroke-width="4" stroke-linecap="round"/>`;
+  if (kind === '碗' || kind === '锅') {
+    const dark = kind === '锅';
+    return `${shadow}<path d="M-54-40h108Q50 0 24 2h-48Q-50 0-54-40z" fill="${dark ? '#3b3331' : '#f4e9d6'}"/>${dark ? '<path d="M-60-38h-10M60-38h10" stroke="#3b3331" stroke-width="12" stroke-linecap="round"/>' : '<path d="M-52-26q52 14 104 0" stroke="#b8482f" stroke-width="5" fill="none"/>'}<ellipse cy="-40" rx="54" ry="14" fill="${dark ? '#574c48' : '#fffaf0'}"/><ellipse cy="-39" rx="47" ry="11" fill="${done ? '#e2d2b5' : color}"/>${done ? '' : `<g transform="translate(0 -39)" fill="${color}">${TOPS[top] || ''}</g>`}${steam}`;
+  }
+  const w = kind === '碟' ? 56 : 76;
+  return `${shadow}<path d="M${-w}-13h${2 * w}Q${w - 16} 4 ${w - 30} 4h${-2 * (w - 30)}Q${-w + 16} 4 ${-w}-13z" fill="#e8dcc4"/><ellipse cy="-13" rx="${w}" ry="11" fill="#fffaf0"/><ellipse cy="-13" rx="${w - 14}" ry="7" fill="#f0e4cc"/>${done ? '<path d="M-12-14l5 2M8-11l7-2M22-15l3 2" stroke="#b98a5a" stroke-width="3" stroke-linecap="round"/>' : `<g transform="translate(0 -13)" fill="${color}">${TOPS[top] || ''}</g>`}`;
+}
+
+// ---- 点得开的东西 ----
+const lantern = (i, on) => `<g class="lantern" transform="translate(${i * 104} 0)"><path d="M0-62v26" stroke="#2a1810" stroke-width="4"/>${on ? '<circle cy="16" r="98" fill="url(#glow)" class="flick"/>' : ''}<rect x="-20" y="-38" width="40" height="11" rx="3" fill="#2a1810"/><ellipse cy="16" rx="40" ry="46" fill="url(#${on ? 'lit' : 'dimlamp'})"/><g fill="none" stroke="${on ? '#a8371f' : '#432624'}" stroke-opacity=".5" stroke-width="2.5"><path d="M-33-8q33 9 66 0M-39 8q39 10 78 0M-39 25q39 10 78 0M-32 41q32 8 64 0"/></g><text class="brush" y="31" font-size="42" fill="${on ? '#7a1f12' : '#a97a6c'}">${'一二三四'[i]}</text><rect x="-20" y="58" width="40" height="10" rx="3" fill="#2a1810"/><path d="M0 68v20M-5 74v18M5 74v18" stroke="${on ? '#d8573f' : '#6b3f3a'}" stroke-width="3"/></g>`;
+const lanterns = (n) => hot('h-trust', `灯笼：信任第 ${n} 档`, 92, 100, `<rect x="-52" y="-66" width="420" height="170" fill="transparent"/>${lines(4, i => lantern(i, i < n))}`);
+
+const calendar = (n) => hot('h-scene', `挂历：第 ${n} 晚`, 72, 262, `<path d="M70-26L22 6M70-26l48 32" stroke="#2a1810" stroke-width="3"/><circle cx="70" cy="-28" r="6" fill="#c9a062"/><rect x="5" y="9" width="140" height="180" rx="3" fill="#2a1810" opacity=".35"/><rect y="4" width="140" height="180" rx="3" fill="#fbf1da"/><rect y="4" width="140" height="42" fill="#b8402f"/><g fill="#fbf1da"><circle cx="30" cy="12" r="4"/><circle cx="110" cy="12" r="4"/></g><text x="70" y="36" font-size="22" fill="#fbf1da" class="kai">开张以来</text><text x="70" y="124" class="brush" font-size="82" fill="#4a2a1e">${n}</text><text x="70" y="160" class="kai" font-size="24" fill="#8a5a41">第 ${n} 晚</text><path d="M112 184l28-26v26z" fill="#e3d2ae"/>`);
+
+const book = () => hot('h-diary', '日记本：她记得的事', 96, 562, `<rect x="-16" y="-10" width="230" height="108" fill="transparent"/><ellipse cx="92" cy="88" rx="118" ry="12" fill="#6b3c1f" opacity=".4"/><g transform="rotate(-4 90 40)"><path d="M-10 26L74 8q18-3 22 10 6-14 26-12l78 12-4 66-84-8q-14 0-18 8-6-8-18-6L-8 88z" fill="#7d3426"/><path d="M-4 22L76 6q16-2 20 12l0 60q-6-8-18-6L-3 82z" fill="#fff6e0"/><path d="M96 18q6-13 24-12l74 11-4 62-78-7q-12 0-16 7z" fill="#fbedcf"/><path d="M12 32l58-11M12 44l58-10M12 56l52-9M112 20l66 9M112 32l64 8M112 44l56 7" stroke="#a98766" stroke-width="3"/><path d="M140 6l3 64-8-7-7 7-2-65z" fill="#cf4a2a"/></g><g transform="translate(196 34) rotate(24)"><rect width="10" height="56" fill="#35528a"/><path d="M0 56h10l-5 15z" fill="#f3d9ae"/><rect y="-6" width="10" height="8" fill="#d8573f"/></g>`);
+
+const JARS = [['盐', '#f3ede0', '#7f97a8'], ['糖', '#d9a35c', '#a8643a'], ['酱油', '#40201a', '#a8371f'], ['七味', '#d2492a', '#7a2f22']];
+const jar = ([t, c, cap], i) => `<g transform="translate(${i * 62} 0)">${i === 2
+  ? `<path d="M6 0h22v-20l8-6v-7H16v7L6-20z" fill="${cap}" transform="translate(3 0)"/><path d="M8 0h30q12 12 12 30v42q0 7-7 7H3q-7 0-7-7V30Q-4 12 8 0z" fill="${c}"/>`
+  : i === 3 ? `<path d="M2-24h42q6 0 6 8V2H-4v-18q0-8 6-8z" fill="${cap}"/><path d="M-4 2h54v70q0 7-7 7H3q-7 0-7-7z" fill="${c}"/><circle cx="23" cy="-13" r="4" fill="#f3d58c"/>`
+    : `<rect x="0" y="-18" width="46" height="18" rx="5" fill="${cap}"/><circle cx="23" cy="-22" r="6" fill="${cap}"/><path d="M-4 6q0-6 8-6h38q8 0 8 6v66q0 7-7 7H3q-7 0-7-7z" fill="#fff" fill-opacity=".42"/><path d="M-1 ${20 + i * 9}h48v51q0 5-5 5H4q-5 0-5-5z" fill="${c}"/>`}<path d="M3 12v52" stroke="#fff" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/><rect x="2" y="26" width="42" height="34" rx="2" fill="#fbf1da"/><text x="23" y="${t.length > 1 ? 50 : 53}" class="brush" font-size="${t.length > 1 ? 21 : 28}" fill="#4a2a1e">${t}</text></g>`;
+const spices = () => hot('h-brain', '四味调料：换一层记忆再问一次', 1104, 578, `<rect x="-24" y="-34" width="286" height="132" fill="transparent"/><ellipse cx="116" cy="92" rx="154" ry="11" fill="#6b3c1f" opacity=".4"/>${JARS.map(jar).join('')}<path d="M-20 68h278l-7 26H-13z" fill="#8f5a35"/><path d="M-20 68h278v7H-20z" fill="#b87843"/>`);
+
+const cat = () => hot('h-view', '招财猫：她心里怎么看你', 1448, 560, `<rect x="-64" y="-76" width="160" height="186" fill="transparent"/><ellipse cx="4" cy="110" rx="76" ry="11" fill="#6b3c1f" opacity=".4"/><g class="paw"><path d="M44-6q8-60 26-62t18 22q0 40-22 74z" fill="#fffaf0"/><path d="M62-60q10-8 20 2" stroke="#e8a99a" stroke-width="5" fill="none" stroke-linecap="round"/></g><path d="M-56 104q-14-66 18-92h72q34 26 20 92z" fill="#fffaf0"/><path d="M-46-32l-6-44 34 20q18-6 36 0l34-20-6 44q10 58-46 58t-46-58z" fill="#fffaf0"/><path d="M-44-42l-3-22 18 11zM44-42l3-22-18 11z" fill="#e8806b"/><path d="M14-55l38-21-6 44q-14 0-32-23z" fill="#d9964a"/><path d="M-27-22q8-9 16 0M11-22q8-9 16 0M-5-9q5 6 10 0M0-6v6m0 0q-7 8-13 1M0 0q7 8 13 1" stroke="#4a2a1e" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M-60-10l18 3M-60 4l18-3M60-10l-18 3M60 4l-18-3" stroke="#4a2a1e" stroke-opacity=".5" stroke-width="2"/><path d="M-38 24q38 18 76 0" stroke="#cf4a2a" stroke-width="9" fill="none"/><circle cy="36" r="9" fill="#f0b338"/><ellipse cy="74" rx="24" ry="28" fill="#f0b338"/><text y="87" class="brush" font-size="34" fill="#7a3b1c">福</text>`);
+
+const sign = (closed) => hot('h-close', closed ? '已经打烊' : '门牌：打烊', 1436, 350, `<path d="M56-34L14 6M56-34l42 40" stroke="#2a1810" stroke-width="3"/><circle cx="56" cy="-36" r="6" fill="#c9a062"/><rect x="5" y="9" width="112" height="82" rx="6" fill="#2a1810" opacity=".35"/><rect y="4" width="112" height="82" rx="6" fill="${closed ? '#5b3b2b' : '#e2b77c'}"/><rect x="6" y="10" width="100" height="70" rx="4" fill="none" stroke="${closed ? '#a97a5c' : '#8f5a35'}" stroke-width="2.5"/><text x="56" y="58" class="brush" font-size="${closed ? 38 : 30}" fill="${closed ? '#f3dcae' : '#7a1f12'}">${closed ? '打烊' : '营业中'}</text>`);
+
+// 墙上的木牌菜单：点哪块，就是端哪道
+function plaques(menu, wanted, table) {
+  const all = Object.values(menu).flat(), served = Object.fromEntries(table.map(t => [t.name, 1]));
+  const gap = 1052 / all.length;
+  return `<rect x="516" y="52" width="1072" height="10" fill="#2a1810"/>` + all.map((d, i) => {
+    const size = d.name.length > 5 ? 23 : 27, step = size + 1, want = wanted.includes(d.name), on = served[d.name];
+    return `<g class="hot plaque${want ? ' want' : ''}${on ? ' served' : ''}" data-dish="${d.name}" role="button" tabindex="0" aria-label="${d.name} ${d.price} 元${on ? '，已经上了' : want ? '，她刚点的' : ''}"><g transform="translate(${526 + i * gap} 62)"><path d="M18-6v12M46-6v12" stroke="#c9a062" stroke-width="3"/><rect x="4" y="8" width="64" height="184" rx="3" fill="#2a1810" opacity=".4"/><rect y="4" width="64" height="184" rx="3" fill="url(#plank)"/><path d="M12 6q5 90-2 180M52 6q-6 80 2 180" stroke="#b9854b" stroke-opacity=".45" stroke-width="2" fill="none"/>${[...d.name].map((c, j) => `<text x="32" y="${34 + j * step}" class="brush" font-size="${size}" fill="#3f2116">${c}</text>`).join('')}<text x="32" y="180" class="kai" font-size="18" fill="#9a3422">${d.price}元</text>${want ? '<circle cx="58" cy="10" r="12" fill="#cf4a2a"/><text x="58" y="16" class="kai" font-size="16" fill="#fff6e0">点</text>' : ''}${on ? '<g transform="rotate(-12 32 120)"><rect x="6" y="104" width="52" height="30" rx="4" fill="#fbf1da" stroke="#b8402f" stroke-width="3"/><text x="32" y="125" class="brush" font-size="21" fill="#b8402f">已上</text></g>' : ''}</g></g>`;
+  }).join('');
+}
+
+function drawShop(s) {
+  const spots = [[760], [660, 860], [600, 770, 940], [570, 700, 850, 985]][Math.min(3, Math.max(0, s.table.length - 1))];
+  const shown = s.table.slice(-4);
+  return DEFS + room() + `<circle cx="790" cy="400" r="420" fill="url(#glow)" opacity=".4"/>` + plaques(s.menu, s.wanted, s.table) + lanterns(s.trust) + calendar(s.night) + sign(s.closed)
+    + (s.closed ? '' : amei()) + counter() + (s.closed ? '' : hands()) + book() + spices() + cat()
+    + shown.map((d, i) => `<g class="dish" transform="translate(${spots[i]} 676)"><title>${d.name}${d.done ? '（吃完了）' : ''}</title>${dish(d.name, d.done)}</g>`).join('');
+}

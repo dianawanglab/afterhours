@@ -68,6 +68,26 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 
 *Setup: create a `.env` file in this folder with your own `DEEPSEEK_API_KEY` and `OPENAI_API_KEY` (OpenAI is used for embeddings and the second judge).*
 
+### 网页版（展示用）
+
+    python3 server.py                 # 然后用浏览器打开 http://localhost:8900，按 Control + C 关掉
+
+门口有三个入口：接着开店、从第一晚开始、熟客的第六晚（演示存档：考试里真的玩过的五晚）。店里的东西都能点：
+
+| 点什么 | 看到什么 |
+|---|---|
+| 日记本 | 她刚才想起了哪几条、三个分各多少；整本日记 |
+| 四盏灯笼 | 信任第几档，每晚因为什么变 |
+| 招财猫 | 她对老板的看法，和每一句的根据 |
+| 四味调料 | 同一句话，用第 1～4 层记忆各答一次（不写进日记） |
+| 挂历 | 场景记忆：第几晚、见过几次、桌上有什么 |
+| 墙上的木牌 | 今晚的菜单，点一块就端上桌 |
+| 营业中 | 打烊，写日记，反思 |
+
+网页的存档在 `web/saves/`，和终端版的 `saves/` 分开。字体要联网才有，断网时换成电脑自带的楷体。
+
+### 终端版
+
     python3 main.py --new             # 第 3 层，清空存档，从第 1 晚开始
     python3 main.py                   # 接着上一晚往下过
     python3 main.py --layer 4         # 第 4 层（加反思）；--layer 1 / 2 对比用
@@ -100,7 +120,10 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 
 | 文件 | 做什么 |
 | --- | --- |
-| main.py | 主程序：读玩家输入、调模型、打印回复、记日记、存记录 |
+| game.py | 一晚怎么过：说话、上菜、打烊、换一层记忆重答。终端版和网页版都用它 |
+| main.py | 终端版：读玩家输入、打印回复 |
+| server.py | 网页版的后台，只在自己电脑上开 |
+| web/ | 网页：`art.js` 画面，`app.js` 动作，`style.css` 样式，`demo_night5/` 演示存档 |
 | llm.py | 和 deepseek-flash 说话；`embed()` 用 OpenAI 算向量 |
 | prompt.py | 按固定顺序拼发给模型的消息 |
 | memory.py | 第 1 层：最近 10 条对话，挤出去的那一轮交给记录员 |
