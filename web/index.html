@@ -10,11 +10,7 @@
 <body>
 <main id="stage">
   <div id="scene">
-    <img id="room" src="art/room.webp" alt="深夜的小馆：木头柜台、蓝色门帘和三盏纸灯">
-    <div id="light"></div>
-    <svg id="wall" viewBox="0 0 1600 900" role="group" aria-label="墙上的东西"></svg>
-    <div id="guests"></div>
-    <svg id="counter" viewBox="0 0 1600 900" role="group" aria-label="柜台上的东西"></svg>
+    <svg id="shop" viewBox="0 0 1600 900" role="group" aria-label="小馆店内"><g id="wall"></g><g id="bar"></g><g id="guests"></g><g id="counter"></g></svg>
     <div id="gossip" aria-live="polite"></div>
     <div id="dark"></div>
     <div id="plates"></div>
@@ -30,7 +26,8 @@
       <button id="send">说</button>
     </form>
   </section>
-  <button id="exit" type="button" hidden>回到门口</button>
+  <div id="corner" hidden><button id="tune" type="button">调一调</button><button id="exit" type="button">回到门口</button></div>
+  <aside id="tuner" aria-label="调一调" hidden></aside>
   <div id="panel" hidden></div>
   <section id="title">
     <h1>小馆</h1>
@@ -45,5 +42,6 @@
 <div id="toast" role="status"></div>
 <script src="art.js"></script>
 <script src="app.js"></script>
+<script src="tune.js"></script>
 </body>
 </html>

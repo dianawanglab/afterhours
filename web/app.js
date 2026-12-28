@@ -21,17 +21,16 @@ let toastTimer;
 function toast(t) { $('#toast').textContent = t; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').textContent = '', 5000); }
 
 function draw(fresh) {
-  $('#wall').innerHTML = drawWall(S); $('#counter').innerHTML = drawCounter(S, fresh);
-  if ($('#guests').children.length !== S.guests.length) $('#guests').innerHTML = S.guests.map(guestHTML).join('');
+  $('#wall').innerHTML = drawWall(S, G()); $('#bar').innerHTML = counter(); $('#counter').innerHTML = drawCounter(S, fresh);
+  if ($('#guests').children.length !== S.guests.length) $('#guests').innerHTML = S.guests.map(guestSVG).join('');
   $('#plates').innerHTML = S.guests.map(plateHTML).join('');
   $('#stage').classList.toggle('closed', S.closed); $('#talk').hidden = S.closed;
   focus();
 }
-// 换一位客人说话：她头上的灯亮一点，对话框的小尖角指着她
+// 换一位客人说话：别人暗一点，对话框的小尖角指着她，灯笼换成她的
 function focus() {
   document.querySelectorAll('.guest,.plate').forEach(e => e.classList.toggle('on', e.dataset.key === cur));
   $('#talk').style.setProperty('--at', SEATS[S.guests.findIndex(g => g.key === cur)] / 16 + '%');
-  $('#light').style.left = SEATS[S.guests.findIndex(g => g.key === cur)] / 16 + '%';
   $('#text').placeholder = `跟${G().name}说点什么……`;
   $('#up').hidden = !G().wanted.length; $('#up').textContent = '端上 ' + G().wanted.join('、');
 }
@@ -40,7 +39,7 @@ function show() {                        // 对话框里放她今晚最后说的
   $('#you').textContent = last ? (last.player.startsWith('（') ? '' : '你：') + last.player : `第 ${S.night} 晚${S.demo ? `（演示：你们已经认识 ${S.night - 1} 晚了）` : ''}`;
   $('#line').innerHTML = acts(last ? last.reply : G().opening);
 }
-function pick(key) { if (busy || S.closed || key === cur) return; typing++; cur = key; $('#thoughts').innerHTML = ''; focus(); show(); $('#text').focus({ preventScroll: true }); }
+function pick(key) { if (busy || S.closed || key === cur) return; typing++; cur = key; $('#thoughts').innerHTML = ''; draw(); show(); $('#text').focus({ preventScroll: true }); }
 
 // ---- 客人的样子：平时、眨眼、说话、吃东西 ----
 function pose(key, p) { const e = who(key); if (e) e.dataset.pose = p; }
@@ -223,7 +222,7 @@ function enter() {
   if (!S.guests.some(g => g.key === cur)) cur = S.guests[0].key;
   picked = {}; S.talk.forEach(t => picked[t.to] = t.picked);
   $('#panel').hidden = true; $('#panel').innerHTML = ''; $('#thoughts').innerHTML = ''; $('#guests').innerHTML = '';
-  draw(); $('#title').classList.add('gone'); $('#title').inert = true; $('#exit').hidden = false; setBusy(false); show();
+  draw(); $('#title').classList.add('gone'); $('#title').inert = true; $('#corner').hidden = false; setBusy(false); show();
   if (S.closed) nextButton(); else { $('#next2')?.remove(); $('#text').focus({ preventScroll: true }); }
 }
 function nextButton() {                 // 打烊以后在空店里看看，随时可以开第二晚
@@ -232,13 +231,12 @@ function nextButton() {                 // 打烊以后在空店里看看，随�
 }
 
 document.addEventListener('click', e => {
-  const t = e.target.closest('.hot,button'); 
+  const t = e.target.closest('.hot,.guest,button'); 
   if (e.target.id === 'panel') return shut();
   if (!t) return;
   if (t.dataset.dish && t.closest('.s-menu')) return busy ? 0 : order(t.dataset.dish);
   if (t.closest('.guest')) return pick(t.closest('.guest').dataset.key);
-  if (t.classList.contains('pick')) return pick(t.closest('.plate').dataset.key);
-  if (t.classList.contains('trust')) { pick(t.closest('.plate').dataset.key); return busy ? 0 : PANELS.trust(); }
+  if (t.classList.contains('pick')) return pick(t.dataset.key);
   if (t.id.startsWith('h-')) return busy ? 0 : PANELS[t.id.slice(2)]();
   if (t.classList.contains('x') || t.id === 'no') return shut();
   if (t.dataset.layer) return taste(+t.dataset.layer);
@@ -260,7 +258,7 @@ async function nextNight(b) {
 }
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#panel').hidden) return shut();
-  const t = e.target.closest?.('.hot');
+  const t = e.target.closest?.('.hot,.guest');
   if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
   if (e.target.id === 'text' && e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) e.preventDefault();   // 中文还在选字，不要发出去
   if (e.key === 'Tab' && !$('#panel').hidden) {                    // 点开的页面里，Tab 不跑到外面去
@@ -277,7 +275,7 @@ function door() {
   const n = S.myNight;
   $('#starts').innerHTML = (n ? `<button data-slot="continue"><b>接着开店</b><span>你的小馆，已经开了 ${n} 晚</span></button>` : '')
     + `<button data-slot="new" ${n ? 'data-sure="0"' : ''}><b>从第一晚开始</b><span>你和她还不认识</span></button><button data-slot="demo"><b>熟客的第六晚</b><span>演示存档：你们已经认识五晚了</span></button>`;
-  $('#title').classList.remove('gone'); $('#title').inert = false; $('#exit').hidden = true;
+  $('#title').classList.remove('gone'); $('#title').inert = false; $('#corner').hidden = true;
 }
 (async () => {
   try { S = await api('state'); S.open ? enter() : door(); } catch (e) { $('#wait').textContent = e.message; }
