@@ -20,13 +20,23 @@
 
 **2. 填 key**：运行下面这句，再打开 `.env`，填上自己的 DeepSeek 和 OpenAI key。只想先看看画面，可以跳过这一步。
 
-    cp .env.example .env         # Mac
-    copy .env.example .env       # Windows
+Mac：
+
+    cp .env.example .env
+
+Windows：
+
+    copy .env.example .env
 
 **3. 开店**
 
-    python3 server.py            # Mac
-    python server.py             # Windows（打不开就试 py server.py）
+Mac：
+
+    python3 server.py
+
+Windows（提示找不到 python 的话，换成 `py server.py`）：
+
+    python server.py
 
 **4.** 浏览器打开 <http://localhost:8900>，选「熟客的第六晚」。
 
