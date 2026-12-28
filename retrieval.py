@@ -42,8 +42,13 @@ def pick(entries, vectors, query_vector, night, k=TOP_K):
     return sorted(top, key=lambda s: order[id(s["entry"])])
 
 
-def as_text(picked):
-    return "\n".join(f"- 第 {s['entry']['night']} 晚：{s['entry']['text']}" for s in picked)
+def as_text(picked, night):
+    """今晚的日记标「今晚」，以前的标「第几晚」。12 月 28 日加：她把今晚的松饼说成了「上回新学的」。"""
+    lines = [f"- {'今晚' if s['entry']['night'] == night else '第 %d 晚' % s['entry']['night']}：{s['entry']['text']}"
+             for s in picked]
+    if any(s["entry"]["night"] == night for s in picked):
+        lines.append("标着「今晚」的，就是今晚刚发生的，不是上回。桌上这道菜和日记里今晚的同一道菜，是同一份。")
+    return "\n".join(lines)
 
 
 def as_table(picked):

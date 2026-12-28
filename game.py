@@ -171,7 +171,7 @@ class Shop:
         picked = retrieval.pick(diary.entries, diary.vectors, embed([player])[0], self.scene.night)
         if self.show and picked:
             self.tell(retrieval.as_table(picked))
-        return retrieval.as_text(picked), picked
+        return retrieval.as_text(picked, self.scene.night), picked
 
     def _write_diary(self, seat, old_round):
         """记录员动笔：把一轮写成要点，也记进对话记录里，方便检查。"""
