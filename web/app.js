@@ -123,18 +123,21 @@ const PANELS = {
   diary() {
     const hit = new Set((picked[cur] || []).map(m => m.night + m.text)), nights = [...new Set(G().diary.map(e => e.night))].reverse();
     const now = [...(picked[cur] || [])].sort((a, b) => b.total - a.total);
-    open('diary', `<div class="page"><h2>刚才想起来的</h2>${now.length ? `<p class="hint">听见你那句话，她从 ${G().diary.length} 条日记里想起了这 ${now.length} 条。三样加起来分高的先想起来。</p>` + now.map(m => `<div class="mem">第 ${m.night} 晚：${esc(m.text)}<div class="bars">${bar('新近', m.recency, '#35528a')}${bar('重要', m.importance, '#cf5a2e')}${bar('相关', m.relevance, '#d99a2b')}</div></div>`).join('') : '<p class="hint">还没有。跟她多聊几句，再回来看。</p>'}</div>
+    open('diary', `<div class="page"><h2>刚才想起来的</h2>${now.length ? `<p class="hint">听见你那句话，她从 ${G().diary.length} 条日记里想起了这 ${now.length} 条。三样加起来分高的先想起来，满分 3 分。</p>` + now.map((m, i) => `<div class="mem"><div class="top"><span>第 ${m.night} 晚：${esc(m.text)}</span><b>${m.total.toFixed(2)}<small>${i ? `比第一条少 ${(now[0].total - m.total).toFixed(2)}` : '最先想起'}</small></b></div><div class="sum"><i style="width:${m.total / 3 * 100}%"></i></div><div class="bars">${bar('新近', m.recency, '#35528a')}${bar('重要', m.importance, '#cf5a2e')}${bar('相关', m.relevance, '#d99a2b')}</div></div>`).join('') : '<p class="hint">还没有。跟她多聊几句，再回来看。</p>'}</div>
     <div class="page"><h2>${esc(G().name)}的日记</h2>${nights.length ? '' : '<p class="hint">还是空的。刚说的话她都记得原话；聊得久了，或者打烊以后，才写成日记。</p>'}${nights.map(n => `<h3>第 ${n} 晚</h3>` + G().diary.filter(e => e.night === n).map(e => `<p class="ent${hit.has(e.night + e.text) ? ' hit' : ''}"><span>${esc(e.text)}</span><em>重要 ${e.importance ?? '？'}</em></p>`).join('')).join('')}</div>`);
   },
   trust() {
-    open('trust', `<h2>${esc(G().name)}信你几分</h2><p class="hint">亮一盏，她就愿意多说一层。你们见过 ${G().met} 次，现在最多能亮 ${G().ceiling} 盏。每晚打烊以后才会变，一晚最多变一盏。</p>
+    open('trust', `<h2>${esc(G().name)}信你几分</h2><p class="hint">灯笼管的是她<b>愿意跟你说多少</b>。亮几盏由代码算，看你做过的事：做到她看重的就加，踩到底线就减。你们见过 ${G().met} 次，现在最多能亮 ${G().ceiling} 盏。每晚打烊以后才会变，一晚最多变一盏。</p>
     <div class="lv">${[1, 2, 3, 4].map(i => `<div class="${i <= G().trust ? 'on' : ''}${i === G().trust ? ' now' : ''}"><b>第 ${i} 盏</b>${esc(G().levels[i])}</div>`).join('')}</div>
     <h3>每一晚，你做了什么</h3>${[...G().log].reverse().map(l => `<div class="nt"><p>第 ${l.night} 晚</p><p>${l.信任[0]} 盏 → ${l.信任[1]} 盏</p><div>${l.老板做的事.map(d => `<p class="${d.类别 === '越界' ? 'bad' : 'good'}">${esc(d.对上哪一条 || d.类别)}：${esc(d.事)}</p>`).join('') || '<p>没有她特别在意的事</p>'}</div></div>`).join('') || '<p class="hint">还没打过烊，她还没想过你这个人。</p>'}`);
   },
-  view() {
-    const text = b => Array.isArray(b) ? '因为：' + b.map(i => G().diary[i] ? `第 ${G().diary[i].night} 晚「${esc(G().diary[i].text)}」` : '').filter(Boolean).join('；') : '还是以前那样想';
-    const slips = v => v.看法.map(x => `<div class="slip"><p>${esc(x.一句)}</p><small>${text(x.根据)}</small></div>`).join('');
-    open('view', `<h2>${esc(G().name)}没说出口的话</h2><p class="hint">这些她不会当面跟你说。每一句都得在日记里找得到根据，找不到的不算。</p>${G().view ? `${slips(G().view)}${G().pastViews.length ? `<details><summary class="hint">以前她是怎么想的</summary>${[...G().pastViews].reverse().map(v => `<p class="hint" style="margin-top:.8em">第 ${v.night} 晚</p>${slips(v)}`).join('')}</details>` : ''}` : '<div class="slip"><p>猫还没听见什么。等今晚打了烊，她回去路上会想想你。</p></div>'}`);
+  view() {                               // 每晚只列新想到的；原样留下来的旧看法不重复写，标一句「现在还这么想」
+    const why = b => { const l = b.map(i => G().diary[i]).filter(Boolean); return `因为：${l.slice(0, 2).map(e => `第 ${e.night} 晚「${esc(e.text)}」`).join('；')}${l.length > 2 ? `，还有 ${l.length - 2} 条日记` : ''}`; };
+    const now = G().view, held = new Set(now?.看法.map(x => x.一句)), nights = now ? [...G().pastViews, now].reverse() : [];
+    open('view', `<h2>${esc(G().name)}没说出口的话</h2><p class="hint">每晚回家路上，她会回想今晚，琢磨<b>你是个什么样的人</b>，嘴上不会说，被招财猫听见了。每一句都要在日记里找得到根据，找不到的不算。</p>${nights.map(v => {
+      const fresh = v.看法.filter(x => Array.isArray(x.根据));
+      return `<h3>第 ${v.night} 晚${fresh.length ? '，她新想到' : '，没有改主意'}</h3>` + fresh.map(x => `<div class="slip${held.has(x.一句) ? '' : ' old'}"><p>${esc(x.一句)}</p><small>${why(x.根据)}</small>${held.has(x.一句) ? '<small class="held">现在还这么想</small>' : ''}</div>`).join('');
+    }).join('') || '<div class="slip"><p>猫还没听见什么。等今晚打了烊，她回去路上会想想你。</p></div>'}`);
   },
   scene() {
     const t = G().table.map(d => esc(d.name) + (d.note ? `（${esc(d.note)}）` : '') + (d.done ? '，吃完了' : '')).join('；');
@@ -145,9 +148,14 @@ const PANELS = {
   },
   brain() {
     const last = mine().at(-1)?.player || '';
-    const add = ['只有人设，加上最近 10 条对话。和暑假的第一版差不多。', '加上日记本和店里的事。日记只看最近 30 条，不分轻重。', '加上回忆：从整本日记里挑出最该想起的 8 条。', '加上反思：她对你的看法，还有信你几分。'];
-    open('brain', `<h2>四味调料，四层记忆</h2><p>同一句话，换一层记忆再问她一次。只是尝尝味道，不会写进日记。</p><div class="row"><input id="ask" maxlength="300" aria-label="想问她的话" value="${esc(last)}" placeholder="写一句想问她的话"><button class="btn" id="all" type="button">四味都尝</button></div>
-    <div class="jars">${JARS.map((j, i) => `<article><svg viewBox="-12 -34 72 122" aria-hidden="true">${jar(j, i).replace(/translate\(\d+ 0\)/, 'translate(0 0)')}</svg><h3>第 ${i + 1} 层</h3><p class="add">${add[i]}</p><p class="ans" id="ans${i + 1}" aria-live="polite"></p><button class="btn quiet" type="button" data-layer="${i + 1}">尝一口</button></article>`).join('')}</div>`);
+    const add = [   // 每层：[名字, 怎么做到的, 还差什么]
+      ['只记得眼前', '她的人设，加上最近 10 条对话（你一句、她一句，大约 5 个来回）。', '聊久了，前面说的就忘了。第二晚再来，你又是陌生人。'],
+      ['会写日记', '快要忘掉的对话，由另一个 AI 当「记录员」，每个来回记成一句要点，写进日记本，第二晚还在。第几晚、桌上有什么，由代码来记，不会错。', '日记只翻最近 30 条，再早的看不到。'],
+      ['会回想', '听见你的话，给整本日记每一条打分：是不是最近的、对她重不重要、和你这句话有没有关系。只想起总分最高的 8 条，很早以前的事也找得回来。', '想得起发生过什么，但还没琢磨过你这个人。'],
+      ['会琢磨你', '打烊后她回想今晚，写下对你的看法，每一句都要有日记当根据。你做过的事还会改变她信你几分：越信你，说得越多。', ''],
+    ];
+    open('brain', `<h2>四味调料，四层记忆</h2><p>同一句话，换一层记忆再问她一次。后一层都带着前一层的本事。这里问的不会写进日记。</p><div class="row"><input id="ask" maxlength="300" aria-label="想问她的话" value="${esc(last)}" placeholder="写一句想问她的话"><button class="btn" id="all" type="button">四味都尝</button></div>
+    <div class="jars">${JARS.map((j, i) => `<article><svg viewBox="-12 -34 72 122" aria-hidden="true">${jar(j, i).replace(/translate\(\d+ 0\)/, 'translate(0 0)')}</svg><h3>第 ${i + 1} 层：${add[i][0]}</h3><p class="add">${add[i][1]}</p>${add[i][2] ? `<p class="lack">还差：${add[i][2]}</p>` : ''}<p class="ans" id="ans${i + 1}" aria-live="polite"></p><button class="btn quiet" type="button" data-layer="${i + 1}">尝一口</button></article>`).join('')}</div>`);
   },
   log() {
     open('log', `<h2>今晚和${esc(G().name)}说过的话</h2>${mine().map(t => `<p class="you">你：${esc(t.player)}</p><p class="her">${esc(G().name)}：${acts(t.reply)}</p>`).join('') || '<p class="hint">还没开口呢。</p>'}`);

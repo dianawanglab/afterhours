@@ -29,9 +29,9 @@ const DEFS = `<defs>
 </defs>`;
 
 const cn = n => { const d = '零一二三四五六七八九'; return n < 10 ? d[n] : n > 99 ? String(n) : (n < 20 ? '' : d[Math.floor(n / 10)]) + '十' + (n % 10 ? d[n % 10] : ''); };
-// 墙上的旧海报和挂钟，只是装饰，点不开
-const poster = `<g transform="translate(1086 58)"><rect x="4" y="5" width="122" height="156" fill="#2a1810" opacity=".35"/><rect width="122" height="156" fill="#ecd8ae"/><rect x="7" y="7" width="108" height="142" fill="#a8452f"/><circle cx="61" cy="70" r="43" fill="#ecc57e"/><path d="M88 66q18-2 16 11T84 88" stroke="#fbf1da" stroke-width="6" fill="none"/><path d="M34 58h54q2 38-20 40H54Q32 96 34 58z" fill="#fbf1da"/><ellipse cx="61" cy="58" rx="27" ry="6" fill="#4c2a1a"/><path d="M53 46q-7-9 0-17M68 46q-7-9 0-17" stroke="#fbf1da" stroke-width="4" fill="none" stroke-linecap="round"/><text x="61" y="138" font-size="30" fill="#fbf1da">热咖啡</text></g>`;
-const clock = `<g transform="translate(1298 138)"><circle cx="3" cy="5" r="56" fill="#2a1810" opacity=".35"/><circle r="56" fill="#6b3f27"/><circle r="45" fill="#f6e8c8"/>${lines(12, i => `<path d="M0-40v${i % 3 ? 5 : 9}" stroke="#4a2a1e" stroke-width="3" transform="rotate(${i * 30})"/>`)}<path d="M0 4V-24" stroke="#4a2a1e" stroke-width="6" stroke-linecap="round" transform="rotate(10)"/><path d="M0 6V-34" stroke="#4a2a1e" stroke-width="4" stroke-linecap="round" transform="rotate(120)"/><circle r="4" fill="#a8452f"/></g>`;
+// 墙上的浮世绘（海浪和远山）和一把团扇，只是装饰，点不开
+const print = `<g transform="translate(1078 60)"><rect x="4" y="5" width="176" height="150" fill="#2a1810" opacity=".35"/><rect width="176" height="150" fill="#6b3f27"/><rect x="9" y="9" width="158" height="132" fill="#f3e4c2"/><svg x="16" y="16" width="144" height="118" viewBox="0 0 144 118"><rect width="144" height="118" fill="#e9d3a4"/><circle cx="106" cy="32" r="15" fill="#b9503a"/><path d="M30 84L70 38q5-5 10 0l42 46z" fill="#5b7396"/><path d="M58 52l12-14q5-5 10 0l13 14-8-2-6 6-6-6-7 7z" fill="#fbf1da"/><path d="M0 80q18-16 36 0t36 0 36 0 36 0v38H0z" fill="#3f5f8a"/><path d="M0 98q18-15 36 0t36 0 36 0 36 0v20H0z" fill="#2c4468"/><path d="M0 80q18-16 36 0t36 0 36 0 36 0M0 98q18-15 36 0t36 0 36 0 36 0" fill="none" stroke="#fbf1da" stroke-width="3.5"/></svg></g>`;
+const fan = `<g transform="translate(1322 120) rotate(14)"><g transform="translate(4 5)" fill="#2a1810" opacity=".35"><circle r="52"/><rect x="-5" y="48" width="10" height="52" rx="4"/></g><rect x="-5" y="40" width="10" height="60" rx="4" fill="#c9a062"/><circle r="52" fill="#f3e6cd"/><path d="M-50 14Q-25 0 0 14T50 14A52 52 0 0 1-50 14z" fill="#7f9db5"/><path d="M-44 28q22-12 44 0t44 0" fill="none" stroke="#f3e6cd" stroke-width="3"/><path d="M-14-20q14-14 28 0 5 5 14-4-1 10 0 18-9-7-14-3-14 9-28-11z" fill="#c9583c"/><circle cx="-5" cy="-19" r="2" fill="#3b2219"/><circle r="52" fill="none" stroke="#a8713f" stroke-width="4"/><path d="M0 50V34M0 50l-14-14M0 50l14-14" stroke="#a8713f" stroke-width="2"/></g>`;
 
 function room() {
   const bokeh = [[290, 430, 15, '#ffcf7a'], [335, 455, 10, '#f58f6c'], [380, 420, 19, '#ffdf9e'], [430, 452, 12, '#8fb8e8'], [472, 425, 16, '#ffb86b'], [318, 400, 7, '#fff0c9'], [452, 392, 8, '#f58f6c']];
@@ -41,7 +41,7 @@ function room() {
   ${lines(27, i => `<path d="M${i * 62} 508V700" stroke="#3a2217" stroke-width="3"/>`)}
   <rect width="1600" height="34" fill="#3b2318"/><rect y="34" width="1600" height="7" fill="#2a1810"/>
   <g fill="#4a2c1d"><rect x="534" y="41" width="22" height="455"/><rect x="1024" y="41" width="22" height="455"/><rect y="226" width="1600" height="16"/></g><path d="M0 226h1600" stroke="#7b4e32" stroke-width="3"/>
-  ${poster}${clock}
+  ${print}${fan}
   <g clip-path="url(#glass)"><rect x="268" y="262" width="232" height="238" fill="url(#sky)"/>
     <circle cx="452" cy="306" r="19" fill="#fbeab8"/><circle cx="443" cy="301" r="18" fill="#1b2446"/>
     <path d="M268 500V404h38v-34h44v52h34v-72h40v44h34v-28h42v134z" fill="#1c2242"/>
@@ -58,7 +58,7 @@ function room() {
   <rect x="566" y="258" width="448" height="12" rx="6" fill="#a36e43"/>
   <g transform="translate(1052 352)"><rect y="112" width="306" height="13" fill="#a36e43"/><path d="M18 125v20M286 125v20" stroke="#6b4329" stroke-width="7"/>
     ${[[8, 34, 92, '#587a5d'], [48, 28, 78, '#9a4a35'], [84, 36, 100, '#36506e'], [130, 30, 84, '#c69045'], [168, 34, 94, '#6d4a63']].map(([x, w, h, c]) => `<g transform="translate(${x} ${112 - h})"><rect x="${w * .3}" width="${w * .4}" height="26" rx="3" fill="${c}"/><path d="M0 ${h}V38q0-12 ${w * .3}-16h${w * .4}q${w * .3} 4 ${w * .3} 16v${h - 38}z" fill="${c}"/><rect x="3" y="48" width="${w - 6}" height="26" fill="#f3e3c3"/><path d="M5 40v${h - 46}" stroke="#fff" stroke-opacity=".28" stroke-width="3"/></g>`).join('')}
-    <g transform="translate(222 70)"><path d="M0 0h32v20q0 22-16 22T0 20z" fill="#efe1c8"/><path d="M0 8h32" stroke="#5a7ba6" stroke-width="5"/></g><g transform="translate(264 76)"><path d="M0 0h30v14q0 22-15 22T0 14z" fill="#d9825a"/></g></g>`;
+    <g transform="translate(222 70)"><path d="M0 0h32v20q0 22-16 22T0 20z" fill="#efe1c8"/><path d="M0 8h32" stroke="#5a7ba6" stroke-width="5"/></g><g transform="translate(281 92)"><path d="M-21 20q-6-24 6-36 15-9 30 0 12 12 6 36z" fill="#b9472f"/><ellipse cy="-1" rx="13" ry="11" fill="#f6e4c6"/><path d="M-9-5q4-4 7 0M2-5q4-4 7 0M-4 4h8" stroke="#3b2219" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M-9 14q9 6 18 0" stroke="#e0b264" stroke-width="3" fill="none"/></g></g>`;
 }
 
 const counter = () => `<g transform="translate(0 64)"><rect y="612" width="1600" height="92" fill="url(#top)"/><path d="M0 616h1600" stroke="#f3c78c" stroke-width="5" opacity=".7"/>
@@ -69,10 +69,10 @@ const counter = () => `<g transform="translate(0 64)"><rect y="612" width="1600"
 // ---- 客人：身子和胳膊是一整块，五官只留最少的几笔。原点在柜台边的正中，往上画 ----
 // 换一位客人，只要换颜色和 HAIR 里的发型。
 const HAIR = {
-  amei: {     // 低低挽起来的头发，一根簪子
+  amei: {     // 低低挽起来的头发，一根木簪子从发髻里穿过去
     back: `<circle cx="43" cy="-322" r="25"/><path d="M-57-262C-61-318-34-346 1-346S62-318 57-262C57-240 52-226 44-216L-44-216C-52-226-57-240-57-262z"/>`,
     front: `<path d="M-56-238C-62-304-34-336 4-336 42-336 62-304 56-238 51-262 42-286 16-306-4-290-42-278-56-238z"/>`,
-    extra: `<path d="M16-338L78-306" stroke="#d9a45c" stroke-width="5" stroke-linecap="round"/><circle cx="14" cy="-339" r="6" fill="#c9533c"/>`,
+    extra: `<path d="M20-309L3-300" stroke="#d3a266" stroke-width="4.5" stroke-linecap="round"/><path d="M59-342L79-359q6-4 9 0t-1 9L65-335z" fill="#d3a266"/><path d="M74-354l8 9" stroke="#8a5a32" stroke-width="2.5"/>`,
   },
 };
 function guestSVG(g, i) {
