@@ -123,7 +123,9 @@ class Scene:
         if missing:
             lines.append(f"今晚没有：{'、'.join(missing)}，做不了，不要点，最多随口说一句想吃。")
         lines.append("只能从上面的菜单里点。")
-        lines.append("价钱都写在菜单上。结账照菜单算，不用问老板多少钱。")
+        # 12 月 28 日：团团说「菜单20」（指面），她把 15 的手冲也跟着改成 20，所以加了后两句
+        lines.append("价钱都写在菜单上。结账照菜单算，不用问老板多少钱。说到价钱，说清是哪一样、多少钱。"
+                     "老板说的价和菜单对不上，就照菜单指出来，不要跟着改。")
         return "\n".join(lines)
 
     def meal_notes(self, guest):
