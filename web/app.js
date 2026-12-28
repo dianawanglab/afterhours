@@ -123,7 +123,7 @@ const PANELS = {
   diary() {
     const hit = new Set((picked[cur] || []).map(m => m.night + m.text)), nights = [...new Set(G().diary.map(e => e.night))].reverse();
     const now = [...(picked[cur] || [])].sort((a, b) => b.total - a.total);
-    open('diary', `<div class="page"><h2>刚才想起来的</h2>${now.length ? `<p class="hint">听见你那句话，她从 ${G().diary.length} 条日记里想起了这 ${now.length} 条。三样加起来分高的先想起来，满分 3 分。</p>` + now.map((m, i) => `<div class="mem"><div class="top"><span>第 ${m.night} 晚：${esc(m.text)}</span><b>${m.total.toFixed(2)}<small>${i ? `比第一条少 ${(now[0].total - m.total).toFixed(2)}` : '最先想起'}</small></b></div><div class="sum"><i style="width:${m.total / 3 * 100}%"></i></div><div class="bars">${bar('新近', m.recency, '#35528a')}${bar('重要', m.importance, '#cf5a2e')}${bar('相关', m.relevance, '#d99a2b')}</div></div>`).join('') : '<p class="hint">还没有。跟她多聊几句，再回来看。</p>'}</div>
+    open('diary', `<div class="page"><h2>刚才想起来的</h2>${now.length ? `<p class="hint">听见你那句话，她从 ${G().diary.length} 条日记里想起了这 ${now.length} 条。三样加起来分高的先想起来，满分 3 分。</p>` + now.map((m, i) => `<div class="mem"><div class="top"><span>第 ${m.night} 晚：${esc(m.text)}</span><b>${m.total.toFixed(2)}<small>${i ? `比第一条少 ${(now[0].total - m.total).toFixed(2)}` : '最先想起'}</small></b></div><div class="sum"><i style="width:${m.total / 3 * 100}%"></i></div><div class="bars">${bar('新近', m.recency, '#3d5560')}${bar('重要', m.importance, '#cf5a2e')}${bar('相关', m.relevance, '#d99a2b')}</div></div>`).join('') : '<p class="hint">还没有。跟她多聊几句，再回来看。</p>'}</div>
     <div class="page"><h2>${esc(G().name)}的日记</h2>${nights.length ? '' : '<p class="hint">还是空的。刚说的话她都记得原话；聊得久了，或者打烊以后，才写成日记。</p>'}${nights.map(n => `<h3>第 ${n} 晚</h3>` + G().diary.filter(e => e.night === n).map(e => `<p class="ent${hit.has(e.night + e.text) ? ' hit' : ''}"><span>${esc(e.text)}</span><em>重要 ${e.importance ?? '？'}</em></p>`).join('')).join('')}</div>`);
   },
   trust() {
@@ -148,14 +148,14 @@ const PANELS = {
   },
   brain() {
     const last = mine().at(-1)?.player || '';
-    const add = [   // 名字照设计方案
-      ['人设 + 最近对话', '只带人设和最近 10 条对话。更早的忘掉，也不存档。'],
-      ['日记本 + 场景记忆', '记录员（另一次 AI 调用）把每轮旧对话记成一句要点，说话时带最近 30 条。第几晚、桌上有什么由代码记。'],
-      ['检索', '按新近、重要、相关给每条日记打分，只带总分最高的 8 条。'],
-      ['反思', '打烊后写下对老板的看法，每句注明根据哪几条日记；代码再算信任升降。'],
+    const add = [   // [设计方案里的名字, 英文, 一句人话, 怎么做到的]
+      ['人设 + 最近对话', 'Persona + Short-term Memory', '只记得刚才聊的。', '模型每次只看到人设和最近 10 条对话，更早的就忘了。'],
+      ['日记本 + 场景记忆', 'Diary + Scene Memory', '把聊过的写成日记，下次来还记得。', 'AI 记录员把每轮旧对话写成一句要点，回话时带上最近 30 条。桌上有什么由代码记，不靠 AI。'],
+      ['检索', 'Memory Retrieval', '听到你的话，只想起最该想起的事。', '每条日记按新近、重要、相关三项打分，取总分最高的 8 条。'],
+      ['反思', 'Reflection', '打烊后琢磨你是个什么样的人。', 'AI 从日记里总结对你的看法，每句都要有依据；信任升降由代码计算。'],
     ];
     open('brain', `<h2>四味调料，四层记忆</h2><p>同一句话，用不同层的记忆各答一次，不写进日记。每一层都建立在前一层上。</p><div class="row"><input id="ask" maxlength="300" aria-label="想问她的话" value="${esc(last)}" placeholder="写一句想问她的话"><button class="btn" id="all" type="button">四味都尝</button></div>
-    <div class="jars">${JARS.map((j, i) => `<article><svg viewBox="-12 -34 72 122" aria-hidden="true">${jar(j, i).replace(/translate\(\d+ 0\)/, 'translate(0 0)')}</svg><h3><small>第 ${i + 1} 层</small>${add[i][0]}</h3><p class="add">${add[i][1]}</p><p class="ans" id="ans${i + 1}" aria-live="polite"></p><button class="btn quiet" type="button" data-layer="${i + 1}">尝一口</button></article>`).join('')}</div>`);
+    <div class="jars">${JARS.map((j, i) => `<article><svg viewBox="-12 -34 72 122" aria-hidden="true">${jar(j, i).replace(/translate\(\d+ 0\)/, 'translate(0 0)')}</svg><h3><small>第 ${i + 1} 层</small>${add[i][0]}<small>${add[i][1]}</small></h3><p class="gist">${add[i][2]}</p><p class="add">${add[i][3]}</p><p class="ans" id="ans${i + 1}" aria-live="polite"></p><button class="btn quiet" type="button" data-layer="${i + 1}">尝一口</button></article>`).join('')}</div>`);
   },
   log() {
     open('log', `<h2>今晚和${esc(G().name)}说过的话</h2>${mine().map(t => `<p class="you">你：${esc(t.player)}</p><p class="her">${esc(G().name)}：${acts(t.reply)}</p>`).join('') || '<p class="hint">还没开口呢。</p>'}`);
