@@ -147,7 +147,7 @@ const PANELS = {
     const last = mine().at(-1)?.player || '';
     const add = ['只有人设，加上最近 10 条对话。和暑假的第一版差不多。', '加上日记本和店里的事。日记只看最近 30 条，不分轻重。', '加上回忆：从整本日记里挑出最该想起的 8 条。', '加上反思：她对你的看法，还有信你几分。'];
     open('brain', `<h2>四味调料，四层记忆</h2><p>同一句话，换一层记忆再问她一次。只是尝尝味道，不会写进日记。</p><div class="row"><input id="ask" maxlength="300" aria-label="想问她的话" value="${esc(last)}" placeholder="写一句想问她的话"><button class="btn" id="all" type="button">四味都尝</button></div>
-    <div class="jars">${JARS.map((j, i) => `<article><svg viewBox="-6 -18 46 72" aria-hidden="true">${jar(j, i).replace(/translate\(\d+ 0\)/, 'translate(0 0)')}</svg><h3>第 ${i + 1} 层</h3><p class="add">${add[i]}</p><p class="ans" id="ans${i + 1}" aria-live="polite"></p><button class="btn quiet" type="button" data-layer="${i + 1}">尝一口</button></article>`).join('')}</div>`);
+    <div class="jars">${JARS.map((j, i) => `<article><svg viewBox="-12 -34 72 122" aria-hidden="true">${jar(j, i).replace(/translate\(\d+ 0\)/, 'translate(0 0)')}</svg><h3>第 ${i + 1} 层</h3><p class="add">${add[i]}</p><p class="ans" id="ans${i + 1}" aria-live="polite"></p><button class="btn quiet" type="button" data-layer="${i + 1}">尝一口</button></article>`).join('')}</div>`);
   },
   log() {
     open('log', `<h2>今晚和${esc(G().name)}说过的话</h2>${mine().map(t => `<p class="you">你：${esc(t.player)}</p><p class="her">${esc(G().name)}：${acts(t.reply)}</p>`).join('') || '<p class="hint">还没开口呢。</p>'}`);
