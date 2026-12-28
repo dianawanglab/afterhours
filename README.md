@@ -7,43 +7,25 @@
 
 ---
 
-## 打开网页版 Quick start
+![小馆 After Hours](docs/screenshot.png)
 
-![小馆：阿梅坐在柜台边](docs/screenshot.png)
+## 快速开始 Quick Start
 
-不用装别的东西，电脑上有 Python 3.9 以上就行（在 Mac 上试过）。网页要靠自己电脑上的小后台，所以直接双击 `web/index.html` 打不开。
+需要 Python 3.9+，无第三方依赖。*Requires Python 3.9+, no dependencies.*
 
-**1. 下载**（或者点 GitHub 页面绿色的 Code → Download ZIP，解压后在终端进到那个文件夹）
+```bash
+git clone https://github.com/dianawanglab/afterhours.git
+cd afterhours
+cp .env.example .env
+python3 server.py
+```
 
-    git clone https://github.com/dianawanglab/afterhours.git
-    cd afterhours
+打开 <http://localhost:8900>，选「熟客的第六晚」进入演示存档。*Open the URL and pick the second save.*
 
-**2. 填 key**：运行下面这句，再打开 `.env`，填上自己的 DeepSeek 和 OpenAI key。只想先看看画面，可以跳过这一步。
+- **API key**：在 `.env` 中填入 `DEEPSEEK_API_KEY` 和 `OPENAI_API_KEY`。不填也能浏览演示存档，但不能对话。*Without keys you can browse the demo save, but not chat.*
+- **Windows**：把后两行换成 `copy .env.example .env` 和 `python server.py`。*On Windows, use these two commands instead.*
 
-Mac：
-
-    cp .env.example .env
-
-Windows：
-
-    copy .env.example .env
-
-**3. 开店**
-
-Mac：
-
-    python3 server.py
-
-Windows（提示找不到 python 的话，换成 `py server.py`）：
-
-    python server.py
-
-**4.** 浏览器打开 <http://localhost:8900>，选「熟客的第六晚」。
-
-
-**可以试试**：问她「你之前教过我什么？」，再点调料瓶选「四味都尝」，看同一句话第 1～4 层记忆分别怎么答。
-
-*No packages to install (Python 3.9+). Clone, copy `.env.example` to `.env` and add your own DeepSeek and OpenAI keys, run `python3 server.py` (`python server.py` on Windows), open http://localhost:8900 and pick the second save (熟客的第六晚, "a regular's sixth night"). Without keys you can still look around the demo save, but you can't chat.*
+**演示建议**：问阿梅「你之前教过我什么？」，再点开调料瓶选「四味都尝」，对比第 1～4 层记忆对同一句话的回答。
 
 ---
 
@@ -69,7 +51,7 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
    - `eval/results/1219-0216/成绩单.md`：第 1、2、3 层的对比。
    - `eval/results/1219-0722/成绩单.md`：很久以前的事（③④），第 2 层 0/3，第 3 层 3/3。
 2. **每一句背后发生了什么**：同一个文件夹里的 `追踪-L3-第1遍.md`，写着每一句检索挑了哪几条日记、发给模型的全文、模型回了什么。
-3. **代码**：从 `main.py` 开始，每一层记忆各占一个文件（见下面的表）。
+3. **代码**：从 `game.py` 开始，每一层记忆各占一个文件（见下面的表）。
 
 ## 记忆分层
 
@@ -86,47 +68,38 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 
 ## 运行
 
-需要两个 key，放在本文件夹的 `.env` 里（`.env` 不会传到 GitHub，照 `.env.example` 自己建一份）：
+### 模型
 
-    DEEPSEEK_API_KEY=你的 DeepSeek key
-    OPENAI_API_KEY=你的 OpenAI key
+| 用途 | 模型 | 代码 |
+|---|---|---|
+| 阿梅说话 | deepseek-flash | `game.py`、`llm.py` |
+| 记录员：写日记、打重要度 | deepseek-flash | `diary.py` |
+| 反思（第 4 层） | deepseek-flash | `reflect.py` |
+| 向量：日记条目、检索时的查询 | text-embedding-3-small | `diary.py`、`llm.py` |
+| 评估：裁判 1 / 裁判 2 | deepseek-flash / gpt-6-luna | `eval/exam.py` |
 
-每个 key 用在哪：
+裁判只在评估时使用。只运行第 1 层时，只需要 DeepSeek 的 key。
 
-| 什么时候 | 做什么 | 模型（key） | 代码位置 |
-|---|---|---|---|
-| 玩的时候 | 演阿梅说话 | deepseek-flash（DeepSeek） | `main.py` |
-| 玩的时候 | 记录员：把挤出去的对话写成日记，顺手打重要度 | deepseek-flash（DeepSeek） | `diary.py` |
-| 玩的时候 | 每条日记、第 3 层起老板的每句话算向量 | text-embedding-3-small（OpenAI） | `diary.py`、`main.py` |
-| 玩的时候（第 4 层） | 打烊后反思 | deepseek-flash（DeepSeek） | `reflect.py` |
-| 只在考试时 | 裁判 1 | deepseek-flash（DeepSeek） | `eval/exam.py` 的 `JUDGES` 第 1 个 |
-| 只在考试时 | 裁判 2 | gpt-6-luna（OpenAI） | `eval/exam.py` 的 `JUDGES` 第 2 个 |
-| 只在考试时 | 重要度检查：两家各再打一遍分，和记录员比 | 两家都用 | `eval/exam.py` |
+### 网页版
 
-玩的时候没有裁判，裁判只在 `eval/` 里考试时出现。只玩第 1 层（没有日记本）的话，只要 DeepSeek 的 key 就够了。
+三个入口：继续自己的存档、从第一晚开始、「熟客的第六晚」（演示存档，来自评估中实际跑过的五晚）。
 
-*Setup: create a `.env` file in this folder with your own `DEEPSEEK_API_KEY` and `OPENAI_API_KEY` (OpenAI is used for embeddings and the second judge).*
+店内物件均可点击，对应不同的记忆模块：
 
-### 网页版（展示用）
-
-    python3 server.py                 # 然后用浏览器打开 http://localhost:8900，按 Control + C 关掉
-
-门口有三个入口：接着开店、从第一晚开始、熟客的第六晚（演示存档：考试里真的玩过的五晚）。店里的东西都能点：
-
-| 点什么 | 看到什么 |
+| 物件 | 内容 |
 |---|---|
-| 客人 | 选跟谁说话，对话框里会写上名字。店里有三个座位，现在只有阿梅 |
-| 左上角四盏灯笼 | 正在说话的这位客人信任第几档，每晚因为什么变 |
-| 墙上的木牌 | 一块一道菜，点了端到客人面前；红牌子「饮品」打开整张菜单 |
-| 日记本 | 刚才想起了哪几条、三个分各多少；整本日记 |
-| 招财猫 | 打烊后的反思：她觉得老板是个什么样的人，每晚新想到了什么，根据哪几条日记（和灯笼不同：灯笼管她愿意说多少） |
-| 四味调料 | 同一句话，用第 1～4 层记忆各答一次（不写进日记） |
+| 客人 | 选择对话对象（三个座位，目前只有阿梅） |
+| 左上角四盏灯笼 | 信任等级（4 档）和每晚变化的原因 |
+| 墙上的木牌 | 今日菜单，点击上菜；红色「饮品」打开完整菜单 |
+| 日记本 | 本轮检索到的日记和三项得分；全部日记 |
+| 招财猫 | 反思结果：她对老板的看法，附所依据的日记 |
+| 四味调料 | 同一句话用第 1～4 层记忆分别回答（不写入日记） |
 | 挂历 | 场景记忆：第几晚、见过几次、桌上有什么 |
-| 营业中 | 打烊，写日记，反思 |
+| 「营业中」木牌 | 打烊：写日记、反思，进入下一晚 |
 
-画面全是代码画的（`web/art.js`），没有图片。右上角「调一调」（`web/tune.js`）可以拖店里的东西，改颜色、大小和阿梅的样子；点「存好」会写进 `web/look.json`，想回到原样就点「恢复原样」再「存好」。
+画面全部由 SVG 代码绘制（`web/art.js`）。右上角「调一调」可调整布局和配色，保存在 `web/look.json`。
 
-网页的存档在 `web/saves/`，和终端版的 `saves/` 分开。字体要联网才有，断网时换成电脑自带的楷体。
+网页版存档在 `web/saves/`，与终端版的 `saves/` 分开。
 
 ### 终端版
 
