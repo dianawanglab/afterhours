@@ -148,14 +148,14 @@ const PANELS = {
   },
   brain() {
     const last = mine().at(-1)?.player || '';
-    const add = [   // 每层：[名字, 怎么做到的, 还差什么]
-      ['只记得眼前', '她的人设，加上最近 10 条对话（你一句、她一句，大约 5 个来回）。', '聊久了，前面说的就忘了。第二晚再来，你又是陌生人。'],
-      ['会写日记', '快要忘掉的对话，由另一个 AI 当「记录员」，每个来回记成一句要点，写进日记本，第二晚还在。第几晚、桌上有什么，由代码来记，不会错。', '日记只翻最近 30 条，再早的看不到。'],
-      ['会回想', '听见你的话，给整本日记每一条打分：是不是最近的、对她重不重要、和你这句话有没有关系。只想起总分最高的 8 条，很早以前的事也找得回来。', '想得起发生过什么，但还没琢磨过你这个人。'],
-      ['会琢磨你', '打烊后她回想今晚，写下对你的看法，每一句都要有日记当根据。你做过的事还会改变她信你几分：越信你，说得越多。', ''],
+    const add = [   // 名字照设计方案
+      ['人设 + 最近对话', '只带人设和最近 10 条对话。更早的忘掉，也不存档。'],
+      ['日记本 + 场景记忆', '记录员（另一次 AI 调用）把每轮旧对话记成一句要点，说话时带最近 30 条。第几晚、桌上有什么由代码记。'],
+      ['检索', '按新近、重要、相关给每条日记打分，只带总分最高的 8 条。'],
+      ['反思', '打烊后写下对老板的看法，每句注明根据哪几条日记；代码再算信任升降。'],
     ];
-    open('brain', `<h2>四味调料，四层记忆</h2><p>同一句话，换一层记忆再问她一次。后一层都带着前一层的本事。这里问的不会写进日记。</p><div class="row"><input id="ask" maxlength="300" aria-label="想问她的话" value="${esc(last)}" placeholder="写一句想问她的话"><button class="btn" id="all" type="button">四味都尝</button></div>
-    <div class="jars">${JARS.map((j, i) => `<article><svg viewBox="-12 -34 72 122" aria-hidden="true">${jar(j, i).replace(/translate\(\d+ 0\)/, 'translate(0 0)')}</svg><h3>第 ${i + 1} 层：${add[i][0]}</h3><p class="add">${add[i][1]}</p>${add[i][2] ? `<p class="lack">还差：${add[i][2]}</p>` : ''}<p class="ans" id="ans${i + 1}" aria-live="polite"></p><button class="btn quiet" type="button" data-layer="${i + 1}">尝一口</button></article>`).join('')}</div>`);
+    open('brain', `<h2>四味调料，四层记忆</h2><p>同一句话，用不同层的记忆各答一次，不写进日记。每一层都建立在前一层上。</p><div class="row"><input id="ask" maxlength="300" aria-label="想问她的话" value="${esc(last)}" placeholder="写一句想问她的话"><button class="btn" id="all" type="button">四味都尝</button></div>
+    <div class="jars">${JARS.map((j, i) => `<article><svg viewBox="-12 -34 72 122" aria-hidden="true">${jar(j, i).replace(/translate\(\d+ 0\)/, 'translate(0 0)')}</svg><h3><small>第 ${i + 1} 层</small>${add[i][0]}</h3><p class="add">${add[i][1]}</p><p class="ans" id="ans${i + 1}" aria-live="polite"></p><button class="btn quiet" type="button" data-layer="${i + 1}">尝一口</button></article>`).join('')}</div>`);
   },
   log() {
     open('log', `<h2>今晚和${esc(G().name)}说过的话</h2>${mine().map(t => `<p class="you">你：${esc(t.player)}</p><p class="her">${esc(G().name)}：${acts(t.reply)}</p>`).join('') || '<p class="hint">还没开口呢。</p>'}`);

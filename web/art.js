@@ -29,9 +29,10 @@ const DEFS = `<defs>
 </defs>`;
 
 const cn = n => { const d = '零一二三四五六七八九'; return n < 10 ? d[n] : n > 99 ? String(n) : (n < 20 ? '' : d[Math.floor(n / 10)]) + '十' + (n % 10 ? d[n % 10] : ''); };
-// 墙上的浮世绘（海浪和远山）和一把团扇，只是装饰，点不开
-const print = `<g transform="translate(1078 60)"><rect x="4" y="5" width="176" height="150" fill="#2a1810" opacity=".35"/><rect width="176" height="150" fill="#6b3f27"/><rect x="9" y="9" width="158" height="132" fill="#f3e4c2"/><svg x="16" y="16" width="144" height="118" viewBox="0 0 144 118"><rect width="144" height="118" fill="#e9d3a4"/><circle cx="106" cy="32" r="15" fill="#b9503a"/><path d="M30 84L70 38q5-5 10 0l42 46z" fill="#5b7396"/><path d="M58 52l12-14q5-5 10 0l13 14-8-2-6 6-6-6-7 7z" fill="#fbf1da"/><path d="M0 80q18-16 36 0t36 0 36 0 36 0v38H0z" fill="#3f5f8a"/><path d="M0 98q18-15 36 0t36 0 36 0 36 0v20H0z" fill="#2c4468"/><path d="M0 80q18-16 36 0t36 0 36 0 36 0M0 98q18-15 36 0t36 0 36 0 36 0" fill="none" stroke="#fbf1da" stroke-width="3.5"/></svg></g>`;
-const fan = `<g transform="translate(1322 120) rotate(14)"><g transform="translate(4 5)" fill="#2a1810" opacity=".35"><circle r="52"/><rect x="-5" y="48" width="10" height="52" rx="4"/></g><rect x="-5" y="40" width="10" height="60" rx="4" fill="#c9a062"/><circle r="52" fill="#f3e6cd"/><path d="M-50 14Q-25 0 0 14T50 14A52 52 0 0 1-50 14z" fill="#7f9db5"/><path d="M-44 28q22-12 44 0t44 0" fill="none" stroke="#f3e6cd" stroke-width="3"/><path d="M-14-20q14-14 28 0 5 5 14-4-1 10 0 18-9-7-14-3-14 9-28-11z" fill="#c9583c"/><circle cx="-5" cy="-19" r="2" fill="#3b2219"/><circle r="52" fill="none" stroke="#a8713f" stroke-width="4"/><path d="M0 50V34M0 50l-14-14M0 50l14-14" stroke="#a8713f" stroke-width="2"/></g>`;
+// 墙上的柿子画（柿柿如意）和一串干辣椒、大蒜，只是装饰，点不开
+const persimmon = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#d9763a"/><path d="M${x - r * .55} ${y - r * .8}q${r * .55}-${r * .35} ${r * 1.1} 0-${r * .3} ${r * .5}-${r * .55} ${r * .35}-${r * .3} ${r * .1}-${r * .55}-${r * .35}z" fill="#6f7a4c"/>`;
+const print = `<g transform="translate(1078 60)"><rect x="4" y="5" width="176" height="150" fill="#2a1810" opacity=".35"/><rect width="176" height="150" fill="#6b3f27"/><rect x="9" y="9" width="158" height="132" fill="#f0e2c4"/><path d="M30 30q44 4 62 26t46 20M92 56q10-16 28-20" stroke="#6b4a35" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M58 34q14-14 26-4-10 12-26 4zM118 36q12-12 24-3-9 12-24 3z" fill="#8a9360"/>${persimmon(74, 78, 17)}${persimmon(112, 98, 19)}${persimmon(76, 114, 14)}</g>`;
+const chili = `<g transform="translate(1316 58)"><path d="M-26-14V8M26-14V6" stroke="#c9a062" stroke-width="3"/>${lines(12, i => { const s = i % 2 ? 1 : -1, y = 8 + Math.floor(i / 2) * 17; return `<path d="M-26 ${y}q${s * 13}-1 ${s * 19} 21 ${-s * 14}-1 ${-s * 19}-13z" fill="${i % 3 ? '#a8432c' : '#bd5636'}"/>`; })}${lines(4, i => `<g transform="translate(26 ${20 + i * 27})"><path d="M0-15q4 5 11 8 8 6 5 13-4 8-16 8t-16-8q-3-7 5-13 7-3 11-8z" fill="#efe3cb"/><path d="M0-9q-6 9-3 22M0-9q6 9 3 22" stroke="#cdb894" stroke-width="1.8" fill="none"/></g>`)}</g>`;
 
 function room() {
   const bokeh = [[290, 430, 15, '#ffcf7a'], [335, 455, 10, '#f58f6c'], [380, 420, 19, '#ffdf9e'], [430, 452, 12, '#8fb8e8'], [472, 425, 16, '#ffb86b'], [318, 400, 7, '#fff0c9'], [452, 392, 8, '#f58f6c']];
@@ -41,7 +42,7 @@ function room() {
   ${lines(27, i => `<path d="M${i * 62} 508V700" stroke="#3a2217" stroke-width="3"/>`)}
   <rect width="1600" height="34" fill="#3b2318"/><rect y="34" width="1600" height="7" fill="#2a1810"/>
   <g fill="#4a2c1d"><rect x="534" y="41" width="22" height="455"/><rect x="1024" y="41" width="22" height="455"/><rect y="226" width="1600" height="16"/></g><path d="M0 226h1600" stroke="#7b4e32" stroke-width="3"/>
-  ${print}${fan}
+  ${print}${chili}
   <g clip-path="url(#glass)"><rect x="268" y="262" width="232" height="238" fill="url(#sky)"/>
     <circle cx="452" cy="306" r="19" fill="#fbeab8"/><circle cx="443" cy="301" r="18" fill="#1b2446"/>
     <path d="M268 500V404h38v-34h44v52h34v-72h40v44h34v-28h42v134z" fill="#1c2242"/>
@@ -58,7 +59,7 @@ function room() {
   <rect x="566" y="258" width="448" height="12" rx="6" fill="#a36e43"/>
   <g transform="translate(1052 352)"><rect y="112" width="306" height="13" fill="#a36e43"/><path d="M18 125v20M286 125v20" stroke="#6b4329" stroke-width="7"/>
     ${[[8, 34, 92, '#587a5d'], [48, 28, 78, '#9a4a35'], [84, 36, 100, '#36506e'], [130, 30, 84, '#c69045'], [168, 34, 94, '#6d4a63']].map(([x, w, h, c]) => `<g transform="translate(${x} ${112 - h})"><rect x="${w * .3}" width="${w * .4}" height="26" rx="3" fill="${c}"/><path d="M0 ${h}V38q0-12 ${w * .3}-16h${w * .4}q${w * .3} 4 ${w * .3} 16v${h - 38}z" fill="${c}"/><rect x="3" y="48" width="${w - 6}" height="26" fill="#f3e3c3"/><path d="M5 40v${h - 46}" stroke="#fff" stroke-opacity=".28" stroke-width="3"/></g>`).join('')}
-    <g transform="translate(222 70)"><path d="M0 0h32v20q0 22-16 22T0 20z" fill="#efe1c8"/><path d="M0 8h32" stroke="#5a7ba6" stroke-width="5"/></g><g transform="translate(281 92)"><path d="M-21 20q-6-24 6-36 15-9 30 0 12 12 6 36z" fill="#b9472f"/><ellipse cy="-1" rx="13" ry="11" fill="#f6e4c6"/><path d="M-9-5q4-4 7 0M2-5q4-4 7 0M-4 4h8" stroke="#3b2219" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M-9 14q9 6 18 0" stroke="#e0b264" stroke-width="3" fill="none"/></g></g>`;
+    <g transform="translate(222 70)"><path d="M0 0h32v20q0 22-16 22T0 20z" fill="#efe1c8"/><path d="M0 8h32" stroke="#5a7ba6" stroke-width="5"/></g><g transform="translate(266 74)"><path d="M32 8q14 0 12 13T31 31" fill="none" stroke="#f3ead8" stroke-width="5"/><path d="M0 0h34v34q0 4-4 4H4q-4 0-4-4z" fill="#f3ead8"/><path d="M0 2h34" stroke="#3f5f8a" stroke-width="4"/><circle cx="17" cy="20" r="6" fill="#b9503a"/></g></g>`;
 }
 
 const counter = () => `<g transform="translate(0 64)"><rect y="612" width="1600" height="92" fill="url(#top)"/><path d="M0 616h1600" stroke="#f3c78c" stroke-width="5" opacity=".7"/>
@@ -156,7 +157,7 @@ const lanterns = (n) => hot('h-trust', `灯笼：客人信你第 ${n} 档`, 92, 
 
 const calendar = (n) => hot('h-scene', `挂历：第 ${n} 晚`, 46, 268, `<path d="M70-26L22 6M70-26l48 32" stroke="#2a1810" stroke-width="3"/><circle cx="70" cy="-28" r="6" fill="#c9a062"/><rect x="5" y="9" width="140" height="180" rx="3" fill="#2a1810" opacity=".35"/><rect y="4" width="140" height="180" rx="3" fill="#fbf1da"/><rect y="4" width="140" height="42" fill="#b8402f"/><g fill="#fbf1da"><circle cx="30" cy="12" r="4"/><circle cx="110" cy="12" r="4"/></g><text x="70" y="36" font-size="22" fill="#fbf1da" >开张以来</text><text x="70" y="124"  font-size="${n > 10 ? 58 : 84}" fill="#4a2a1e">${cn(n)}</text><text x="70" y="166"  font-size="26" fill="#8a5a41">第${cn(n)}晚</text><path d="M112 184l28-26v26z" fill="#e3d2ae"/>`);
 
-// 和式线装的日记本：蓝布封面、白题签、右边缝线
+// 线装的日记本：蓝布封面、白题签、右边缝线
 const book = () => hot('h-diary', '日记本：客人记得的事', 22, 654, `<rect x="-8" y="-24" width="246" height="126" fill="transparent"/><ellipse cx="112" cy="92" rx="126" ry="11" fill="#6b3c1f" opacity=".4"/>
   <path d="M0 74l4 16h196l34-76-2-14z" fill="#efe0bf"/><path d="M4 82h196l33-74" stroke="#c9ad7d" stroke-width="2" fill="none"/>
   <g transform="matrix(1 0 -.42 1 34 -8)"><rect width="198" height="82" rx="3" fill="#33466f"/><g fill="none" stroke="#7f93bd" stroke-opacity=".5" stroke-width="2">${lines(18, i => { const x = 14 + (i % 6) * 28 + (Math.floor(i / 6) % 2) * 14, y = 32 + Math.floor(i / 6) * 22; return `<path d="M${x - 13} ${y}a13 13 0 0 1 26 0M${x - 7} ${y}a7 7 0 0 1 14 0"/>`; })}</g>
