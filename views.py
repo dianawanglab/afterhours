@@ -10,7 +10,7 @@
 # 心理学：同化和顺应（皮亚杰）。放得进原来看法的，让它更清楚；放不进的，才改看法。
 import re
 
-from retrieval import DECAY, score_all
+from retrieval import DECAY, later, later_text, score_all
 
 PAST_K = 6       # 回看：从以前的日记里挑几条
 MAX = 6          # 最多留几句看法
@@ -20,7 +20,7 @@ RULES = """先看你以前的看法（前面有字母编号），一条一条说
 - 还这么想：今晚没有让你改变它的事。没被今晚的事碰到的，都选这个，「一句」留空。今晚的事又让你想到它，就在根据里写上那条日记的编号。
 - 更清楚了：今晚的事说的是同一件事，让你看得更准了。写出更准的一句，代替原来那句，原来的意思要保住。今晚看到的是另一件事，就不要动它，写到「新的」里。
 - 不这么想了：今晚的事和它对不上。写出你现在怎么想。
-再写新的看法：今晚看到了{who}以前没看到的一面才写，最多 {new} 句，没有就空着。以前的看法里已经有的，不要换个说法再写一遍。看法说的是{who}这个人，哪道菜有没有、今晚点了什么这类一次的小事，不算看法。
+再写新的看法：今晚看到了{who}以前没看到的一面才写，最多 {new} 句，没有就空着。以前的看法里已经有的，不要换个说法再写一遍。看法说的是{who}这个人，哪道菜有没有、今晚点了什么这类一次的小事，不算看法。约好了什么、哪天要做什么，日记会记，也不写进看法。
 每句只说一件事，最多 40 个字。「更清楚了」「不这么想了」和新的，都要写出根据哪几条日记的编号，至少有一条是今晚的。"""
 
 SHAPE = '"以前的": [{"编号": "a", "现在": "还这么想/更清楚了/不这么想了", "一句": "", "根据": [编号]}], "新的": [{"一句": "……", "根据": [编号]}]'
@@ -32,6 +32,24 @@ def rules(who, old):
 
 def listed(old):
     return "\n".join(f"{chr(97 + i)}：{x['一句']}" for i, x in enumerate(old)) or "（还没想过。）"
+
+
+def as_lines(now, history, diary=None):
+    """看法放进提示词的样子：第几晚想的，后来有没有下文。12 月 29 日加。
+    看法里写着「约明晚写黑板」，过了三晚她还当成明晚，黑板早写好了也接着问。所以标上晚数，再把下文接上（和检索用同一个办法）。"""
+    first = {}                              # 每句最早出现在哪一版：那一版写着是第几晚、根据哪几条日记
+    for version in [*history, now]:
+        for x in version["看法"]:
+            first.setdefault(x["一句"], (version["night"], x["根据"]))
+    basis = {x["一句"]: [diary.entries[i] for i in numbers(first[x["一句"]][1]) if i < len(diary.entries)] if diary else []
+             for x in now["看法"]}
+    after = later([{"entry": e} for es in basis.values() for e in es], diary.entries, diary.vectors) if diary else {}
+    out = []
+    for x in now["看法"]:
+        line = x["一句"]
+        more = "".join(later_text(after.pop(id(e), None)) for e in basis[line])
+        out.append(f"- 第 {first[line][0]} 晚想的：{line}{more}")
+    return "\n".join(out)
 
 
 def numbers(basis):

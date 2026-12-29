@@ -9,6 +9,8 @@ import math
 DECAY = 0.9              # 衰减率：半衰期大约 6～7 晚
 RELEVANCE_FLOOR = 0.3    # 相关度门槛：余弦相似度低于它，就当「不相关」
 TOP_K = 8                # 每次挑几条发给模型
+LATER_FLOOR = 0.75       # 两条日记像到这个程度，就当成同一件事的「后来」
+LATER_MAX = 3            # 最多接几条「后来」
 
 
 def cosine(a, b):
@@ -42,13 +44,40 @@ def pick(entries, vectors, query_vector, night, k=TOP_K):
     return sorted(top, key=lambda s: order[id(s["entry"])])
 
 
-def as_text(picked, night):
+def later(picked, entries, vectors):
+    """挑中的旧事，如果后来还有下文、又没被挑中，就把下文找出来。返回 {旧日记的 id: 后来那条}。
+    12 月 29 日加：她只想起「约我明晚去看单子」（重要度 6），没想起单子已经贴好了（重要度 3），就又问了一遍。
+    8 条照旧挑，下文是另外接上去的，不会挤掉别的。"""
+    if len(vectors) != len(entries):
+        return {}
+    have, found = {id(s["entry"]) for s in picked}, []
+    place = {id(e): i for i, e in enumerate(entries)}
+    for s in picked:
+        old, i = s["entry"], place[id(s["entry"])]
+        after = [(cosine(vectors[i], vectors[j]), e) for j, e in enumerate(entries) if e["night"] > old["night"] and e["text"] != old["text"]]
+        close = [(c, e) for c, e in after if c >= LATER_FLOOR]
+        if not close or any(id(e) in have for _, e in close):      # 没有下文，或者下文已经想起来了
+            continue
+        found.append((*max(close, key=lambda x: x[0]), old))
+    out = {}
+    for _, e, old in sorted(found, key=lambda x: x[0], reverse=True)[:LATER_MAX]:
+        if id(e) not in have:                                       # 两件旧事有同一个下文，只接一次
+            out[id(old)] = e
+            have.add(id(e))
+    return out
+
+
+def as_text(picked, night, after=None):
     """今晚的日记标「今晚」，以前的标「第几晚」。12 月 28 日加：她把今晚的松饼说成了「上回新学的」。"""
     lines = [f"- {'今晚' if s['entry']['night'] == night else '第 %d 晚' % s['entry']['night']}：{s['entry']['text']}"
-             for s in picked]
+             + later_text((after or {}).get(id(s["entry"])), night) for s in picked]
     if any(s["entry"]["night"] == night for s in picked):
         lines.append("标着「今晚」的，就是今晚刚发生的，不是上回。桌上这道菜和日记里今晚的同一道菜，是同一份。")
     return "\n".join(lines)
+
+
+def later_text(entry, night=None):
+    return f"（后来，{'今晚' if entry['night'] == night else '第 %d 晚' % entry['night']}：{entry['text']}）" if entry else ""
 
 
 def as_table(picked):

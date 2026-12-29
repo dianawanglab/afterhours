@@ -8,6 +8,7 @@ import random
 import re
 import sys
 import tempfile
+from types import SimpleNamespace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -157,6 +158,29 @@ def pick_relevant():
     es = [{"night": 1, "text": "老板家小狗叫荷包蛋", "importance": 6}] + [{"night": 9, "text": f"热茶{i}", "importance": 3} for i in range(20)]
     got = retrieval.pick(es, fake_embed([e["text"] for e in es]), fake_embed(["你还记得我家狗荷包蛋吗"])[0], 10)
     assert len(got) == 8 and got[0]["entry"] is es[0], "很久以前、最相关的那条没挑中"
+
+
+def later_attached():
+    """约好的事后来做完了：旧日记被想起来时，下文要接上；没有下文的不接；下文已经想起来的不重复接。"""
+    es = [{"night": 4, "text": "老板约我明晚看单子", "importance": 6}, {"night": 5, "text": "单子贴好了，我看过", "importance": 3},
+          {"night": 5, "text": "小狗荷包蛋咬鞋", "importance": 5}]
+    vs = [[1.0, 0.0], [0.9, 0.2], [0.0, 1.0]]
+    pick = lambda *ids: [{"entry": es[i]} for i in ids]
+    text = retrieval.as_text(pick(0, 2), 6, retrieval.later(pick(0, 2), es, vs))
+    assert "明晚看单子（后来，第 5 晚：单子贴好了" in text and text.count("后来") == 1, "约定的下文没接对"
+    assert not retrieval.later(pick(0, 1), es, vs), "下文已经想起来了，又接了一遍"
+
+
+def views_dated():
+    """看法要写明第几晚想的，根据的那条日记有下文也接上；还要写明老板问「我」问的是老板自己。"""
+    shop([amei])
+    imp = reflect.Impression(amei)
+    first = {"night": 3, "看法": [{"一句": "老板约我明晚写黑板", "根据": [0]}]}
+    imp.history, imp.now = [first], {"night": 5, "看法": [{"一句": "老板约我明晚写黑板", "根据": "以前"}]}
+    book = SimpleNamespace(entries=[{"night": 3, "text": "约好明晚写黑板"}, {"night": 4, "text": "黑板写好了"}], vectors=[[1.0, 0.0], [0.9, 0.2]])
+    text = imp.as_text(book)
+    assert "第 3 晚想的：老板约我明晚写黑板（后来，第 4 晚：黑板写好了）" in text, "看法没标晚数，或者下文没接上"
+    assert "老板自己" in text, "没写明老板问「我」问的是谁"
 
 
 def judge_deeds(night, deeds, past=1, guest=amei, trust=1, met=5, entries=None):
@@ -340,6 +364,7 @@ CHECKS = [
     ("信任", "好升一档、坏降一档、每晚最多一档", trust_up_down), ("信任", "见几次定的上限", trust_ceiling),
     ("信任", "没有根据的不收", basis_checked), ("信任", "老板对别人的好，不算对她好", kindness_to_others),
     ("信任", "没碰见，对他的看法不变", regard_needs_meeting),
+    ("记忆", "约好的事，做完了要接上「后来」", later_attached), ("看法", "看法标着第几晚想的，过期的约定有下文", views_dated),
     ("看法", "旧看法不会没有原因就消失", views_never_vanish), ("看法", "最多 6 句，重要的不会被小事挤掉", views_have_cap),
     ("看法", "愿意聊到哪：一晚一档、有上限、要两人自己聊的", talk_levels), ("谁知道什么", "小声说的，隔一晚也提醒别说漏", secret_next_night),
     ("自己做主", "一晚只主动开口一次，旁边听得见", speak_once), ("自己做主", "没选说话，就不替她说", speak_format),
@@ -359,7 +384,9 @@ def broken():
     yield "挤出去的不写日记", recent_ten, patch.object(S, "_write_diary", lambda self, *a, **k: None)
     yield "打烊不写剩下的", close_writes_all, patch.object(S, "_close_seat", lambda self, seat, step: None)
     yield "接着玩丢了最近几句", resume, patch.object(S, "_restore", lambda self, data: None)
-    yield "日记不标今晚", tonight_label, patch.object(retrieval, "as_text", lambda p, n: "\n".join(f"第 {s['entry']['night']} 晚：{s['entry']['text']}" for s in p))
+    yield "日记不标今晚", tonight_label, patch.object(retrieval, "as_text", lambda p, n, after=None: "\n".join(f"第 {s['entry']['night']} 晚：{s['entry']['text']}" for s in p))
+    yield "不接「后来」", later_attached, patch.object(retrieval, "later", lambda *a: {})
+    yield "看法不标晚数", views_dated, patch.object(views, "as_lines", lambda now, *a: "\n".join(x["一句"] for x in now["看法"]))
     yield "检索只看新近", pick_relevant, patch.object(retrieval, "score_all", lambda es, vs, q, n: [{"entry": e, "total": e["night"]} for e in sorted(es, key=lambda e: -e["night"])])
     yield "点菜只认全名", order_noted, patch.object(game, "ordered_in", menu.dishes_in)
     yield "点菜只认全名", order_short, patch.object(menu, "ordered_in", menu.dishes_in)

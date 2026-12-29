@@ -236,7 +236,7 @@ class Shop:
             remembered, picked = self._remember(seat, said, self.layer)
             messages = build_messages(guest, memory, self._scene_text(seat, "小声" if whisper else "说话"), remembered,
                                       now=self._now(seat, whisper, said, remembered),
-                                      impression=seat.impression.as_text() if seat.impression else None)
+                                      impression=seat.impression.as_text(seat.diary) if seat.impression else None)
             reply = chat(messages)
         except Exception as error:
             self.tell(f"\n（连不上模型：{error}）")
@@ -292,7 +292,7 @@ class Shop:
             cue = talk[-1]["content"] if talk else "今晚又来小馆坐着，老板在忙"
         remembered, picked = self._remember(seat, cue, self.layer)
         system = build_messages(guest, RecentMemory(), self._scene_text(seat, "主动"), remembered,
-                                impression=seat.impression.as_text() if seat.impression else None)[0]["content"]
+                                impression=seat.impression.as_text(seat.diary) if seat.impression else None)[0]["content"]
         talked = "\n".join(m["content"] if m["content"] == QUIET else f"{'老板' if m['role'] == 'user' else '你'}：{m['content']}" for m in talk)
         met = len(self.scene.visits.get(guest.KEY, []))
         ask = (f"{'【今晚你和老板最近说的】' + chr(10) + talked if talked else '你刚坐下，还没跟老板说过话。'}\n\n"
@@ -388,7 +388,7 @@ class Shop:
         cue = said[-1]["text"] if said else f"和{who}坐在一起"
         remembered, _ = self._remember(seat, cue, self.layer)
         system = build_messages(guest, RecentMemory(), self._scene_text(seat, "后厨"), remembered,
-                                impression=seat.impression.as_text() if seat.impression else None)[0]["content"]
+                                impression=seat.impression.as_text(seat.diary) if seat.impression else None)[0]["content"]
         talked = "\n".join(f"{'老板' if m['role'] == 'user' else '你'}：{m['content']}" for m in seat.memory.as_list())
         met = len(self.scene.together(guest, other.guest)) - 1
         depth = seat.regard.talk_text(other.guest, who) if seat.regard else f"你们还不熟，心里最在意的事，对{who}先不说。"
@@ -477,7 +477,7 @@ class Shop:
         picked = retrieval.pick(diary.entries, diary.vectors, embed([player])[0], self.scene.night)
         if self.show and picked:
             self.tell(retrieval.as_table(picked))
-        return retrieval.as_text(picked, self.scene.night), picked
+        return retrieval.as_text(picked, self.scene.night, retrieval.later(picked, diary.entries, diary.vectors)), picked
 
     def _scores(self, picked):
         """检索挑中的几条，整理成网页和流水账要的样子。"""
@@ -518,7 +518,7 @@ class Shop:
         for m in before + [{"role": "user", "content": question}]:
             recent.add(m["role"], m["content"])
         reply = chat(build_messages(guest, recent, scene_text, remembered, now=self._now(seat, remembered=remembered),
-                                    impression=seat.impression.as_text() if layer >= 4 and seat.impression else None))
+                                    impression=seat.impression.as_text(seat.diary) if layer >= 4 and seat.impression else None))
         return {"layer": layer, "question": question, "reply": STRAY_TAG.sub("", reply).strip(),
                 "recent": len(recent.as_list()),
                 "diary": 0 if layer == 1 else min(30, len(seat.diary.entries)) if layer == 2 else len(picked)}

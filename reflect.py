@@ -63,6 +63,11 @@ REFLECTOR = """你是{name}。{about}
 "老板做的事": [{{"事": "……", "类别": "回应得好/越界", "对上哪一条": "回应得好写你看重的那一条的名字，越界不用写", "根据": [编号]}}]}}"""
 
 
+# 12 月 29 日加。没有这句时，老板问「我是个什么样的人」，6 遍里有 3 遍她把「我」当成了自己。
+ABOUT_VIEWS = ("上面是你和老板一晚一晚处下来，心里真实的看法。老板问「我是个什么样的人」，这个「我」是老板自己，问的就是你的这些看法："
+               "可以挑着说，说多少看信任到第几档。前面写着是第几晚想的，里面的「今晚」「明晚」要从那一晚算起。")
+
+
 class Impression:
     def __init__(self, guest):
         for need in ("TRUST_LEVELS", "VALUES", "LINES"):    # 第 4 层要的三样，每个角色自己写（设计方案「每个角色要设计什么」）
@@ -80,12 +85,12 @@ class Impression:
         self.file.write_text(json.dumps({"now": self.now, "history": self.history, "trust": self.trust, "log": self.log}, ensure_ascii=False, indent=2),
                              encoding="utf-8")
 
-    def as_text(self):
+    def as_text(self, diary=None):
         """放进发给阿梅的那一格。"""
         trust = f"你对老板的信任：第 {self.trust} 档（一共 4 档）。{self.guest.TRUST_LEVELS[self.trust]}"
         if not self.now:
             return f"（还没想过。你和新老板还不熟。）\n{trust}"
-        return "\n".join(f"- {item['一句']}" for item in self.now["看法"]) + "\n" + trust
+        return views.as_lines(self.now, self.history, diary) + "\n" + ABOUT_VIEWS + "\n" + trust
 
     def ceiling(self, times_met):
         """熟悉定上限：见几次（TRUST_PACE），上限才升一档。"""
