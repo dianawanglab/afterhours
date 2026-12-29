@@ -230,10 +230,10 @@ const PANELS = {
       const nights = o.now ? [...o.history, o.now].reverse() : [], held = new Set(o.now?.看法.map(x => x.一句));
       return `<section><h3>${esc(g.name)}眼里的${esc(o.name)}</h3>${o.now ? `<p class="tie">${esc(o.now.算什么)}</p><p class="hint">一起在店里 ${o.nights} 晚</p>` : `<p class="hint">${o.nights > 1 ? `一起在店里 ${o.nights} 晚，还没想过。` : '今晚第一次在店里碰见，还没想过。'}打烊以后，回家路上才会想。</p>`}${nights.map(v => {
         const fresh = v.看法.filter(x => Array.isArray(x.根据));
-        return `<h4>第 ${v.night} 晚${v === o.now ? '' : `，那时算「${esc(v.算什么)}」`}</h4>` + (fresh.map(x => `<div class="slip${held.has(x.一句) ? '' : ' old'}"><p>${esc(x.一句)}</p><small>${why(g, x.根据)}</small></div>`).join('') || '<p class="hint">没有新的想法。</p>');
+        return `<h4>第 ${v.night} 晚${v === o.now ? '' : `，那时算「${esc(v.算什么)}」`}</h4>` + (fresh.map(x => `<div class="slip${held.has(x.一句) ? '' : ' old'}"><p>${esc(x.一句)}</p><small>${why(g, x.根据)}</small><small class="held">${held.has(x.一句) ? '现在还这么想' : '后来换成了新的想法'}</small></div>`).join('') || '<p class="hint">没有新的想法。</p>');
       }).join('')}</section>`;
     }));
-    open('others', `<h2>他们眼里的对方</h2><p class="hint">每晚回家路上，客人也会想想坐在旁边的那一位。每一句都要在自己的日记里找得到根据；暗的是以前的想法。</p>${pages.length ? `<div class="two">${pages.join('')}</div>` : '<p class="hint">还没有客人在店里碰见过别人。</p>'}`);
+    open('others', `<h2>他们眼里的对方</h2><p class="hint">每晚回家路上，客人也会想想坐在旁边的那一位。红边的是现在还这么想的，灰边的是后来换掉的想法。标着第几晚，是那晚第一次这么想。</p>${pages.length ? `<div class="two">${pages.join('')}</div>` : '<p class="hint">还没有客人在店里碰见过别人。</p>'}`);
   },
   scene() {
     const t = G().table.map(d => esc(d.name) + (d.note ? `（${esc(d.note)}）` : '') + (d.done ? '，吃完了' : '')).join('；');

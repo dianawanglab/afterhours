@@ -10,7 +10,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #eeb64e;outline-offse
 #stage{position:relative;width:min(100vw,177.78vh);aspect-ratio:16/9;overflow:hidden;container-type:inline-size;background:#4b2c1c}
 #scene,#shop{position:absolute;inset:0;width:100%;height:100%}#shop{user-select:none;filter:brightness(var(--bright,1))}
 #shop text{text-anchor:middle}#shop text,.sheet svg text{font-family:var(--sign)}.tag{transition:filter .2s}.tag:hover{filter:brightness(1.18)}
-.hot,.guest{cursor:pointer;outline:none}.hot>g{transition:filter .2s}.hot:hover>g,.hot:focus-visible>g{filter:brightness(1.12) drop-shadow(0 0 6px #ffd98f)}
+.hot,.guest{cursor:pointer;outline:none}.hot>g{transition:filter .2s}#h-others>g{filter:brightness(.8)}.hot:hover>g,.hot:focus-visible>g,#h-others:hover>g,#h-others:focus-visible>g{filter:brightness(1.12) drop-shadow(0 0 6px #ffd98f)}
 .star{animation:star 3.6s ease-in-out infinite}@keyframes star{50%{opacity:.25}}
 
 /* 客人：data-pose 决定眼睛、嘴和右手是哪一种 */

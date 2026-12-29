@@ -241,7 +241,7 @@ function menuBoard(menu) {
 
 const spot = (i, n) => n === 1 ? 0 : (i - (n - 1) / 2) * Math.min(112, 180 / (n - 1));
 const drawWall = (s, g) => DEFS + room() + SEATS.map(x => `<g class="pend" transform="translate(${x} 0)"><ellipse cy="250" rx="250" ry="250" fill="url(#glow)" style="opacity:var(--glow)"/></g>`).join('')
-  + sign(s.closed) + menuBoard(s.menu) + photos() + `<rect width="1600" height="700" fill="url(#hush)" pointer-events="none"/>` + lanterns(g.trust) + calendar(s.night);
+  + sign(s.closed) + menuBoard(s.menu) + `<rect width="1600" height="700" fill="url(#hush)" pointer-events="none"/>` + photos() + lanterns(g.trust) + calendar(s.night);
 // 柜台上的：在客人前面。fresh 是刚端上来的菜，会从我们这边滑过去
 function drawCounter(s, fresh = {}) {
   const taken = s.guests.map(g => { const i = g.seat; const t = g.table.slice(-3); return t.map((d, j) => `<g transform="translate(${SEATS[i] + spot(j, t.length)} 742)"><g class="dish${fresh.key === g.key && fresh.names.includes(d.name) ? ' fresh' : ''}"><title>${d.name}${d.done ? '（吃完了）' : ''}</title><g transform="scale(${t.length > 2 ? .78 : 1.05})">${dish(d.name, d.done)}</g></g></g>`).join(''); }).join('');
