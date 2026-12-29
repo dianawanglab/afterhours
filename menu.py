@@ -47,6 +47,17 @@ def pick_tonight(guests):
     return {"饭菜": dishes, "主食": STAPLES, "甜点": desserts, "饮品": DRINKS}
 
 
+def who_comes(everyone, night, visits):
+    """今晚谁来，由代码排（12 月 28 日定）。everyone 是全部客人，visits 是每位客人哪几晚来过。
+    还没到他第一次来的那晚就不来；到了那晚一定来；连着两晚没来，第三晚一定来；其他时候看各自的 COMES。
+    至少来一位：都没排上，就请最常来的那位。"""
+    able = [g for g in everyone if night >= g.FIRST_NIGHT]
+    def comes(g):
+        nights = visits.get(g.KEY, [])
+        return not nights or night - nights[-1] > 2 or random.random() < g.COMES
+    return [g for g in able if comes(g)] or [max(able, key=lambda g: g.COMES)]
+
+
 def dishes_in(text, tonight):
     """找出这句话里提到的、今晚菜单上有的菜（按菜单顺序）。上菜用。"""
     return [d for items in tonight.values() for d in items if d in text]

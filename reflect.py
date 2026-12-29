@@ -91,6 +91,8 @@ class Impression:
     def ceiling(self, times_met):
         """熟悉定上限：见几次（TRUST_PACE），上限才升一档。"""
         pace = getattr(self.guest, "TRUST_PACE", 2)
+        if isinstance(pace, list):             # 每一档要的次数不一样（小白）：第几次见面到第几档，一档一档写明
+            return max(1, sum(times_met >= need for need in pace))
         return min(4, 1 + (times_met - 1) // pace)
 
     def recall_past(self, night, entries, vectors, tonight):
@@ -117,7 +119,10 @@ class Impression:
                 + ("\n".join(f"- {item['一句']}" for item in self.now["看法"]) if self.now else "（还没有，今晚之前没想过。）")
                 + "\n\n【以前的几条日记（只能当根据，不是今晚的事）】\n"
                 + ("\n".join(f"{i}：第 {e['night']} 晚，{e['text']}" for i, e in past.items()) if past else "（没有）")
-                + "\n\n【今晚的日记】\n" + "\n".join(f"{i}：{e['text']}" for i, e in tonight.items()))
+                + "\n\n【今晚的日记】\n" + "\n".join(f"{i}：{'（旁听）' if e.get('heard') else ''}{e['text']}" for i, e in tonight.items()))
+        if any(e.get("heard") for e in tonight.values()):
+            user += ("\n\n标着（旁听）的，是老板和别的客人说话，你坐在旁边听见的，不是对你做的。"
+                     "可以从里面看出老板是个什么样的人，写进看法；但老板对别人的好，不算老板对你「回应得好」。")
         known = set(tonight) | set(past)
         old_lines = {item["一句"] for item in self.now["看法"]} if self.now else set()
         system = REFLECTOR.format(name=self.guest.NAME, about=self.guest.ABOUT, lines=self.guest.LINES,
@@ -156,7 +161,9 @@ class Impression:
             basis = [int(b) for b in deed.get("根据") or [] if str(b).strip().isdigit()] if isinstance(deed.get("根据"), list) else []
             if basis and all(b in known for b in basis) and any(b in tonight for b in basis) \
                     and (deed.get("类别") == "越界"
-                         or (deed.get("类别") == "回应得好" and str(deed.get("对上哪一条", "")).strip() in valued
+                         or (deed.get("类别") == "回应得好"
+                             and any(b in tonight and not entries[b].get("heard") for b in basis)      # 老板对别人的好，不算对我的好
+                             and str(deed.get("对上哪一条", "")).strip() in valued
                              and (str(deed.get("对上哪一条", "")).strip() not in from_past or any(b in past for b in basis)))):
                 checked.append({"事": deed.get("事", ""), "类别": deed["类别"], "根据": basis,
                                 **({"对上哪一条": deed.get("对上哪一条")} if deed["类别"] == "回应得好" else {})})

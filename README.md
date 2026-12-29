@@ -3,7 +3,7 @@
 **LLM NPC 记忆研究：受人脑记忆启发的分层记忆——工作记忆、长时记忆、检索、反思。**
 *Brain-inspired layered memory for LLM NPCs: working memory, long-term memory, retrieval, and reflection.*
 
-深夜小餐馆，玩家是新来的老板，常客阿梅每晚来吃饭。研究的问题是：**怎样让 NPC 记得住、记得对、而且像人一样记？**
+深夜小餐馆，玩家是新来的老板，常客是摆咖啡车的阿梅和还没什么人气的小歌手小白。研究的问题是：**怎样让 NPC 记得住、记得对、而且像人一样记？**
 
 ---
 
@@ -31,7 +31,7 @@ python3 server.py
 
 ## English summary
 
-A late-night diner. You are the new owner; Amei, a regular, comes in every night. The project studies NPC memory rather than game content.
+A late-night diner. You are the new owner; the regulars are Amei, who runs a coffee cart, and Xiaobai, a little-known singer. The project studies NPC memory rather than game content.
 
 - **Layer 1**: persona + last 10 messages (baseline).
 - **Layer 2**: scene memory (facts written only by code: night, visits, menu, what's on the table) + a diary. Messages pushed out of the window are summarized by a "recorder" model into diary entries.
@@ -62,7 +62,7 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 | 3 | 检索：新近度、重要度、相关度三个分加起来，挑最该想起的 8 条 | 遗忘曲线、提取线索（retrieval cue） | `retrieval.py` |
 | 4 | 反思：打烊后写「我对老板的看法」，信任 4 档跟着变 | 熟悉、信任、自我暴露 | `reflect.py` |
 | 5 | （计划）设计好的遗忘 | | |
-| 6 | （计划）多个 NPC，各有各的记忆 | 心理理论（theory of mind） | |
+| 6 | 多个 NPC，各有各的记忆：旁边的人听得见，小声说的听不见，没来的不知道（客人之间聊天还在做） | 心理理论（theory of mind） | `game.py`、`scene.py` |
 
 每次阿梅说话前，模型按固定顺序收到：人设 → 店里的情况 → 她对老板的看法（第 4 层）→ 她记得的事 → 最近几句（`prompt.py`）。
 
@@ -88,7 +88,7 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 
 | 物件 | 内容 |
 |---|---|
-| 客人 | 选择对话对象（三个座位，目前只有阿梅） |
+| 客人 | 选择对话对象（阿梅、小白）；对话框里的「小声」只让选中的那位听见 |
 | 左上角四盏灯笼 | 信任等级（4 档）和每晚变化的原因 |
 | 墙上的木牌 | 今日菜单，点击上菜；红色「饮品」打开完整菜单 |
 | 日记本 | 本轮检索到的日记和三项得分；全部日记 |
@@ -125,6 +125,7 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 | 只重判 | `python3 eval/exam.py --judge-only eval/results/文件夹` | 只改了判卷规则，不重考 |
 | 只考几层 | `python3 eval/exam.py --layers 3 --runs 3` | 只改了某一层 |
 | 全考 | `python3 eval/exam.py` | 第 1～4 层各 3 遍，最贵，改完一大块再考 |
+| 多位客人 | `python3 eval/company.py` | 改了旁听、小声说、谁来：连过三晚，16 题，代码判 |
 | 填人工判定 | `python3 eval/exam.py --apply eval/results/文件夹` | 不花钱 |
 
 **判卷**：每道题两个裁判（deepseek-flash 和 gpt-6-luna）都判，意见一样才算数。不一样的放进 `待你判.md`，在「你的判定：」后面写上结论，再运行 `--apply`，成绩单就换上人工判定。
@@ -146,8 +147,8 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 | diary.py | 第 2 层：记录员 + 每位客人的日记本；第 3 层顺手打重要度、存向量 |
 | retrieval.py | 第 3 层：三个分加起来挑 8 条（参数在文件开头） |
 | reflect.py | 第 4 层：打烊后反思，写看法、算信任 |
-| menu.py | 大菜单，和每晚挑「今日菜单」的规则 |
-| npcs/amei.py | 阿梅的静态人设、信任升得多快（`TRUST_PACE`） |
+| menu.py | 大菜单，每晚挑「今日菜单」、排谁来的规则 |
+| npcs/ | 每位客人一个文件：人设、信任升得多快（`TRUST_PACE`）、多久来一次（`COMES`） |
 | tracing.py | 追踪 |
 | usage.py | 记每次调用用了多少 token、花了多少钱 |
 | eval/ | 考试：`exam.py` 考试程序、`questions.py` 考卷、`scripts/` 长剧本、`results/` 每次的结果 |

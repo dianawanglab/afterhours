@@ -7,3 +7,6 @@ saves/
 # 考试每一遍的原始记录（很大，本机留着就行；成绩单和追踪 md 会传上去）
 eval/results/*/runs/
 .DS_Store
+
+# 向量很大，能从日记重新算出来
+eval/results/**/*_vectors.json

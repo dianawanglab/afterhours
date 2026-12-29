@@ -15,14 +15,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import game
-from menu import PRICES
-from npcs import amei
+from menu import PRICES, who_comes
+from npcs import amei, xiaobai
+from scene import Scene
 
 PORT = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else 8900
 WEB = Path(__file__).parent / "web"
 MINE, DEMO = WEB / "saves" / "我的小馆", WEB / "saves" / "熟客第六晚"
 LOOK = WEB / "look.json"               # 网页「调一调」存下来的样子
-GUESTS = [amei]                      # 第 2 位客人来了，加在这里
+GUESTS = [amei, xiaobai]             # 全部客人；今晚谁来，每晚开张时由代码排（menu.py 的 who_comes）
 TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png"}
 
 shop = None                          # 正在营业的这一晚
@@ -51,7 +52,9 @@ def start(slot):
     else:
         raise ValueError("没有这个存档")
     game.use_saves(folder)
-    shop = game.Shop(GUESTS, layer=4, tell=lambda line: None)
+    before = Scene()                     # 开张之前的场景记忆：只读一下以前谁哪晚来过
+    tonight = GUESTS if slot == "demo" else who_comes(GUESTS, before.night + 1, before.visits)     # 演示的第六晚固定两位都来
+    shop = game.Shop(tonight, layer=4, tell=lambda line: None, everyone=GUESTS)
     closed, talk = False, []
 
 
@@ -71,11 +74,11 @@ def state():
 
 
 def guest_state(seat):
-    """一位客人的全部东西：每人一份，互不相干。网页按 GUESTS 里的顺序安排座位。"""
+    """一位客人的全部东西：每人一份，互不相干。坐哪个位子写在各自的 SEAT。"""
     guest, imp, scene = seat.guest, seat.impression, shop.scene
     met = len(scene.visits.get(guest.KEY, []))
     return {
-        "key": guest.KEY, "name": guest.NAME, "opening": guest.OPENING, "met": met,
+        "key": guest.KEY, "name": guest.NAME, "ta": guest.TA, "seat": guest.SEAT, "opening": guest.OPENING, "met": met,
         "wanted": [d for d in shop.wanted(seat) if d not in scene.table_of(guest)],
         "table": [{"name": d["菜"], "done": d["吃完"], "note": d.get("备注", "")} for d in scene.table.get(guest.KEY, [])],
         "diary": seat.diary.entries, "trust": imp.trust, "ceiling": imp.ceiling(met),
@@ -97,7 +100,7 @@ def save_look(look):
 def after(result, to):
     """一句说完：能留下的记进 talk，连同最新的画面一起交给网页。"""
     if result["kind"] == "回话":
-        talk.append({"to": to, **{k: result[k] for k in ("player", "reply", "picked")}})
+        talk.append({"to": to, **{k: result[k] for k in ("player", "reply", "picked", "whisper")}})
     return {"result": result, "state": state()}
 
 
@@ -124,7 +127,7 @@ def act(path, body):
         text = str(body.get("text", "")).strip()[:300]
         if not text:
             raise ValueError("还没说话")
-        return after(shop.say(text, to), to)
+        return after(shop.say(text, to, whisper=bool(body.get("whisper"))), to)
     if path == "/api/serve":
         guest = shop.seat(to).guest
         on_menu = [d for items in shop.tonight.values() for d in items]

@@ -129,6 +129,27 @@ class Scene:
                      "只有老板说的价和菜单对不上，才照菜单说清是哪一样、多少钱，不要跟着改。")
         return "\n".join(lines)
 
+    def company_text(self, guest, everyone, whisper=False):
+        """店里还有谁（12 月 28 日加，小白来了以后）。只有一位客人、也没遇见过别人时，什么都不写。
+        只写代码知道的事实：谁在、谁没来、一起坐过几次、别人桌上有什么。别人聊过什么，靠她自己的日记。"""
+        lines = []
+        for other in everyone:
+            if other.KEY == guest.KEY:
+                continue
+            together = [n for n in self.visits.get(guest.KEY, []) if n in self.visits.get(other.KEY, []) and n < self.night]
+            if self.night in self.visits.get(other.KEY, []):
+                lines.append(f"今晚{other.NAME}也在，就坐在你旁边。" + (f"你们以前在这家店碰见过 {len(together)} 次。" if together
+                                                              else f"你们在这家店是第一次碰见，刚知道{other.TA}叫{other.NAME}。"))
+                lines.append(guest.KNOWS.get(other.KEY, ""))
+                table = [d["菜"] + ("（吃完了）" if d["吃完"] else "") for d in self.table.get(other.KEY, [])]
+                lines.append(f"{other.NAME}面前的桌上：{'、'.join(table) or '还空着'}。那是{other.TA}的，你不能吃。")
+                lines.append(f"老板现在是小声跟你说话，{other.NAME}听不见。" if whisper
+                             else f"老板现在是在跟你说话，{other.NAME}听得见，但没有插嘴。老板小声跟你说过的事，别在这时候说出来。")
+                lines.append(f"{other.NAME}的事，你只知道上面写的、【你记得的事】里有的、和刚才在旁边听见的。别的不知道就说不知道。不要替{other.NAME}说话。")
+            elif together:
+                lines.append(f"{other.NAME}今晚没来。你们在这家店碰见过 {len(together)} 次。你不知道今晚为什么没来，老板问起就说不知道，不要替{other.TA}编原因。")
+        return "\n".join(x for x in lines if x)
+
     def meal_notes(self, guest):
         """打烊时给日记本的几条：[(要点, 重要度), …]。从桌上抄，代码写的，不会编。
         12 月 21 日加：桌子第二天会清空，所以由代码每晚记一条「吃了什么、哪样没吃完」（重要度 2，平常事），

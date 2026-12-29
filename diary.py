@@ -46,6 +46,19 @@ RECORDER = """你是记录员，替{name}记日记。{name}是这样的人：{ab
 - 只写对话里真的有的，不要补充、不要猜。
 第二行：重要度：一个 1 到 10 的整数。""" + "\n" + IMPORTANCE_SCALE
 
+# 旁听（12 月 28 日加，小白来了以后）：老板和别的客人说话，坐在旁边的人也记一条。
+# 和上面用同一份规则，只换开头，再说清楚「我」是谁、这话不是跟我说的。
+def recorder_for(heard, whisper):
+    text = RECORDER
+    if heard:
+        text = text.replace("下面是{name}和小馆老板的一轮对话。", "下面是老板和{other}的一轮对话，{name}坐在旁边听见了，自己没有说话。")
+        text = text.replace("第二行：重要度", "- 这不是跟{name}说的话。写成「听见老板跟{other}说……」这样，写清楚是谁说的、说的是谁的事：老板，还是{other}。\n"
+                                            "- 话里的「我」「你」指的是老板和{other}，都不是{name}。提到{other}就写「{other}」，不要用「他」「她」。\n第二行：重要度")
+    elif whisper:
+        text = text.replace("第二行：重要度", "- 这一轮是老板小声跟{name}说的，别的客人听不见。要点里写明「老板小声跟我说」。\n第二行：重要度")
+    return text
+
+
 # 给旧日记补分数用：一次把很多条送去打分，省得一条调用一次
 SCORER = """{name}是这样的人：{about}
 下面是{name}日记里的几条要点，每条前面有编号。给每条打一个 1 到 10 的重要度。
@@ -66,13 +79,14 @@ class Diary:
         # vectors[i] 是 entries[i] 的向量
         self.vectors = json.loads(self.vec_file.read_text()) if self.vec_file.exists() else []
 
-    def record(self, night, round_messages):
+    def record(self, night, round_messages, heard=None):
         """记录员：把一轮对话（玩家一句 + 客人一句）写成一条要点，顺手打重要度，存进日记本。"""
-        point, importance = self.write_point(round_messages)
+        point, importance = self.write_point(round_messages, heard)
         if not point:                          # None：两次都没写出来；""：这一轮没什么可记
             return point, None
-        self.entries.append({"night": night, "text": point, "importance": importance})
-        self.vectors.append(embed([point])[0])
+        vector = embed([point])[0]             # 先算向量再一起存：中间断网也不会只存一半
+        self.entries.append({"night": night, "text": point, "importance": importance, **({"heard": heard} if heard else {})})
+        self.vectors.append(vector)
         self.save()
         return point, importance
 
@@ -82,11 +96,12 @@ class Diary:
         self.vectors.append(embed([text])[0])
         self.save()
 
-    def write_point(self, round_messages):
+    def write_point(self, round_messages, heard=None):
         """只让记录员写要点、打分，不存、不算向量。记录员小测（eval/quick.py）直接用这一步。"""
         talk = "\n".join(
-            f"{'老板' if m['role'] == 'user' else self.name}：{m['content']}" for m in round_messages)
-        messages = [{"role": "system", "content": RECORDER.format(name=self.name, about=self.about, notices=self.notices)},
+            f"{'老板' if m['role'] == 'user' else heard or self.name}：{m['content']}" for m in round_messages)
+        rules = recorder_for(heard, any(m["content"].startswith("（小声") for m in round_messages))
+        messages = [{"role": "system", "content": rules.format(name=self.name, about=self.about, notices=self.notices, other=heard)},
                     {"role": "user", "content": talk}]
         point, importance, answer = self._ask_recorder(messages)
         if point and (point.strip("。. ") == "无" or importance is None):
@@ -99,7 +114,7 @@ class Diary:
             # 规则里写了不用他/她，模型还是会漏。代码管流程：查到了就让它重写一次
             messages += [{"role": "assistant", "content": answer},
                          {"role": "user", "content": "这条用了「他」或「她」，读的人分不清是谁。把这一句重新写一遍："
-                                                     "阿梅写「我」，老板写「老板」，别的人写名字，让每个人是谁都一看就懂，"
+                                                     f"{self.name}写「我」，老板写「老板」，别的人写名字，让每个人是谁都一看就懂，"
                                                      "读起来要通顺。还是按两行的格式输出。"}]
             fixed, fixed_importance, _ = self._ask_recorder(messages)
             self.rewrites.append((point, fixed))       # 记下重写前后，小测要拿出来给人读

@@ -17,10 +17,11 @@
   </div>
   <div id="thoughts" aria-hidden="true"></div>
   <section id="talk" hidden>
-    <div class="say"><b id="name"></b><p id="you"></p><p id="line" aria-live="polite"></p><button id="back" type="button">回看</button></div>
+    <div class="say"><b id="name"></b><small id="ears"></small><p id="you"></p><p id="line" aria-live="polite"></p><button id="back" type="button">回看</button></div>
     <form id="form">
       <button id="up" type="button" hidden></button>
-      <input id="text" autocomplete="off" maxlength="300" aria-label="跟她说点什么" placeholder="跟她说点什么……">
+      <input id="text" autocomplete="off" maxlength="300" aria-label="跟客人说点什么" placeholder="说点什么……">
+      <button id="quietly" type="button" aria-pressed="false" hidden>小声</button>
       <button id="send">说</button>
     </form>
   </section>

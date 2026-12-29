@@ -12,7 +12,7 @@ const BODY0 = { size: 1, y: 0, head: 1, eye: 1, gap: 1, brow: 0, blush: .22, ski
 let P = {};
 const look = k => P[k] ?? LOOK0[k] ?? (k.endsWith('.s') ? 1 : 0);
 // 每位客人和 BODY0 不一样的默认值；shirt 对小白来说是卫衣
-const BODIES = { xiaobai: { blush: .35, skin: '#f5cfac', hair: '#8f5f3d', coat: '#58747f', shirt: '#ecc97a' } };
+const BODIES = { xiaobai: { skin: '#f5cfac', hair: '#8f5f3d', coat: '#58747f', shirt: '#ecc97a' } };
 const body = (key, k) => P[`${key}.${k}`] ?? BODIES[key]?.[k] ?? BODY0[k];
 
 const hot = (id, label, x, y, inner) =>
@@ -244,8 +244,8 @@ const drawWall = (s, g) => DEFS + room() + SEATS.map(x => `<g class="pend" trans
   + sign(s.closed) + menuBoard(s.menu) + photos + `<rect width="1600" height="700" fill="url(#hush)" pointer-events="none"/>` + lanterns(g.trust) + calendar(s.night);
 // 柜台上的：在客人前面。fresh 是刚端上来的菜，会从我们这边滑过去
 function drawCounter(s, fresh = {}) {
-  const taken = s.guests.map((g, i) => { const t = g.table.slice(-3); return t.map((d, j) => `<g transform="translate(${SEATS[i] + spot(j, t.length)} 742)"><g class="dish${fresh.key === g.key && fresh.names.includes(d.name) ? ' fresh' : ''}"><title>${d.name}${d.done ? '（吃完了）' : ''}</title><g transform="scale(${t.length > 2 ? .78 : 1.05})">${dish(d.name, d.done)}</g></g></g>`).join(''); }).join('');
-  const empty = s.closed ? '' : SEATS.slice(s.guests.length).map(x => `<g transform="translate(${x} 734) scale(1.25)"><title>这个座位还空着</title><ellipse cy="2" rx="26" ry="5" fill="#6b3c1f" opacity=".4"/><path d="M-19-24q0-5 5-5h28q5 0 5 5l4 26h-46z" fill="#e9dcc4"/><path d="M-22-8h44" stroke="#5f7c84" stroke-width="4"/></g>`).join('');
+  const taken = s.guests.map(g => { const i = g.seat; const t = g.table.slice(-3); return t.map((d, j) => `<g transform="translate(${SEATS[i] + spot(j, t.length)} 742)"><g class="dish${fresh.key === g.key && fresh.names.includes(d.name) ? ' fresh' : ''}"><title>${d.name}${d.done ? '（吃完了）' : ''}</title><g transform="scale(${t.length > 2 ? .78 : 1.05})">${dish(d.name, d.done)}</g></g></g>`).join(''); }).join('');
+  const empty = s.closed ? '' : SEATS.filter((x, i) => !s.guests.some(g => g.seat === i)).map(x => `<g transform="translate(${x} 734) scale(1.25)"><title>这个座位还空着</title><ellipse cy="2" rx="26" ry="5" fill="#6b3c1f" opacity=".4"/><path d="M-19-24q0-5 5-5h28q5 0 5 5l4 26h-46z" fill="#e9dcc4"/><path d="M-22-8h44" stroke="#5f7c84" stroke-width="4"/></g>`).join('');
   const sticks = `<g transform="translate(588 690)"><ellipse cy="44" rx="38" ry="7" fill="#6b3c1f" opacity=".4"/><path d="M-14 0l-8-62M-5 0l-3-70M5 0l3-66M14 0l9-58" stroke="#a3683a" stroke-width="6" stroke-linecap="round"/><path d="M-24-8h48l-4 52h-40z" fill="#3d5560"/><path d="M-23 4h46M-22 12h44" stroke="#efe1c8" stroke-width="3"/></g>`;
   return sticks + empty + book() + spices() + cat() + taken;
 }
