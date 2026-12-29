@@ -1,0 +1,371 @@
+# 规则题（12 月 28 日加）：归代码管的事，不用请模型，几秒钟，不花钱。改了任何代码，先跑这个。
+#   cd ~/Desktop/afterhours && python3 eval/rules.py            全部规则查一遍
+#   python3 eval/rules.py --break                               再把规则一条条故意弄坏，看题目抓不抓得住
+# 做法：用一个「假模型」代替 DeepSeek（要它说什么就说什么），真的把游戏跑起来，看代码做得对不对。
+# 存档放临时文件夹，不碰你自己的。
+import json
+import random
+import re
+import sys
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+import diary                                                 # noqa: E402
+import game                                                  # noqa: E402
+import menu                                                  # noqa: E402
+import reflect                                               # noqa: E402
+import regard                                                # noqa: E402
+import retrieval                                             # noqa: E402
+import scene                                                 # noqa: E402
+from npcs import amei, xiaobai                               # noqa: E402
+
+BOTH = [amei, xiaobai]
+MENU = {"饭菜": ["红烧牛肉面", "水煮牛肉", "照烧鸡腿饭"], "主食": ["米饭"], "甜点": ["提拉米苏", "葡式蛋挞"], "饮品": ["手冲咖啡", "热茶", "珍珠奶茶"]}
+says, seen = {}, []              # says：假模型要说什么；seen：发给它的全文
+
+
+def fake_chat(messages, temperature=0, max_tokens=0, tries=2, who="阿梅"):
+    text = "\n".join(m["content"] for m in messages)
+    seen.append((who, text))
+    if who == "记录员":
+        return says.get("记录员") or messages[1]["content"].replace("\n", " ")[:300] + "\n重要度：5"
+    return says.get(who, "嗯。")
+
+
+def fake_embed(texts):
+    return [[1.0 if c in t else 0.0 for c in "狗荷包蛋咖啡唱歌柚子雪糕面茶"] + [0.1] for t in texts]
+
+
+def shop(guests=BOTH, layer=4, fresh=True, **kw):
+    if fresh:
+        game.use_saves(Path(tempfile.mkdtemp()))
+        says.clear()
+    seen.clear()
+    made = game.Shop(guests, layer, tell=lambda line: None, everyone=BOTH, **kw)
+    if not kw:
+        made.tonight = MENU
+    return made
+
+
+def prompt_of(name):
+    return next(t for who, t in reversed(seen) if who == name or (name in "小白阿梅" and who == "阿梅" and f"你是{name}" in t))
+
+
+def heard_loud():
+    s = shop(); s.say("我家小狗叫荷包蛋", "amei")
+    assert "荷包蛋" in str(s.seats["xiaobai"].heard), "大声说的，旁边没听见"
+
+
+def heard_whisper():
+    s = shop(); s.say("柚子雪糕是秘密", "amei", True)
+    assert not s.seats["xiaobai"].heard, "小声说的，旁边听见了"
+    s.say("你好", "xiaobai")
+    assert "柚子" not in prompt_of("小白"), "小声说的，进了小白的提示词"
+    s.close()
+    assert "柚子" not in str(s.seats["xiaobai"].diary.entries), "小声说的，进了小白的日记"
+    assert "柚子" in str(s.seats["amei"].diary.entries), "听见的人自己没记"
+
+
+def absent():
+    s = shop([amei]); s.say("隔壁周奶奶送了腌萝卜", "amei"); s.close()
+    s = shop(fresh=False); s.say("你好", "xiaobai")
+    assert "萝卜" not in prompt_of("小白"), "没来的那晚，他也知道"
+
+
+def names():
+    s = shop(); s.say("你好", "amei")
+    assert xiaobai.CALLED in prompt_of("阿梅") and "小白" not in prompt_of("阿梅"), "没介绍过就知道名字"
+    s.say("旁边这位叫小白", "amei"); s.say("你好", "amei")
+    assert "今晚小白也在" in prompt_of("阿梅"), "介绍过还不知道名字"
+
+
+def recent_ten():
+    s = shop([amei])
+    for i in range(6):
+        s.say(f"第{i}句话", "amei")
+    seat = s.seats["amei"]
+    assert len(seat.memory.messages) == 10 and "第0句话" in seat.diary.entries[0]["text"] and len(seat.diary.entries) == 1, "超过 5 个来回，最早的没有当场写进日记"
+
+
+def close_writes_all():
+    s = shop([amei]); s.say("一", "amei"); s.say("二", "amei"); s.close()
+    assert not s.seats["amei"].memory.messages and len(s.seats["amei"].diary.entries) == 2, "打烊时剩下的没写进日记"
+
+
+def resume():
+    s = shop(); s.say("我家小狗叫荷包蛋", "amei"); s.say("上菜 热茶", "amei"); s.say("柚子", "xiaobai", True)
+    kept = json.loads(json.dumps(s.snapshot()))
+    again = shop(fresh=False, resume=kept)
+    assert again.scene.night == s.scene.night, "接着开店变成了新的一晚"
+    assert json.loads(json.dumps(again.snapshot())) == kept, "接着玩以后，今晚的东西不一样了"
+    assert again.scene.table_of(amei) == ["热茶"], "桌上的菜没了"
+
+
+def order_short():
+    want = {"手冲也来一杯": ["手冲咖啡"], "给我来两个蛋挞": ["葡式蛋挞"], "来碗牛肉面": ["红烧牛肉面"], "红烧牛肉面": ["红烧牛肉面"],
+            "昨天那杯手冲不错": [], "不要那杯手冲": [], "后来那杯手冲怎么样": [], "今晚没有牛肉面？": []}
+    for text, dishes in want.items():
+        assert menu.ordered_in(text, MENU) == dishes, f"「{text}」认成了 {menu.ordered_in(text, MENU)}"
+
+
+def order_noted():
+    s = shop([amei]); says["阿梅"] = "手冲也来一杯。"; s.say("喝点什么？", "amei")
+    assert s.wanted(s.seats["amei"]) == ["手冲咖啡"], "说了简称，没有「端上」"
+    s.say("上菜", "amei"); s.close()
+    assert "我没点" not in str(s.seats["amei"].diary.entries), "点过的菜，日记写成我没点"
+
+
+def unasked():
+    s = shop([amei]); s.say("上菜 红烧牛肉面（不加葱）", "amei"); s.close()
+    e = s.seats["amei"].diary.entries[-1]
+    assert "我没点" in e["text"] and "不加葱" in e["text"] and e["importance"] == 5, "没点的菜、定制没记对"
+
+
+def off_menu():
+    s = shop([amei])
+    assert s.say("上菜 佛跳墙", "amei")["kind"] == "没上成" and not s.scene.table_of(amei), "菜单上没有的也端上去了"
+
+
+def own_table():
+    s = shop(); s.say("上菜 珍珠奶茶", "xiaobai")
+    assert not s.scene.table_of(amei) and "都没有" in s.scene.table_now(amei), "别人的菜跑到她桌上了"
+
+
+def tags():
+    s = shop([amei]); s.say("上菜 热茶", "amei")
+    says["阿梅"] = "喝完了。\n〔喝完：热茶〕〔这行不写〕"
+    assert s.say("好喝吗", "amei")["reply"] == "喝完了。", "给代码看的标记漏出来了"
+    assert s.scene.table["amei"][0]["吃完"], "喝完没记上"
+
+
+def not_yet():
+    s = shop([amei]); says["阿梅"] = "好了。〔吃完：水煮牛肉〕"; s.say("好吃吗", "amei")
+    assert not s.scene.table_of(amei), "没上的菜被记成吃完"
+
+
+def tonight_label():
+    e = lambda n, t: {"entry": {"night": n, "text": t}}
+    text = retrieval.as_text([e(1, "旧事"), e(3, "松饼")], 3)
+    assert "今晚：松饼" in text and "第 1 晚：旧事" in text and "不是上回" in text, "今晚的日记没标清楚"
+
+
+def pick_relevant():
+    es = [{"night": 1, "text": "老板家小狗叫荷包蛋", "importance": 6}] + [{"night": 9, "text": f"热茶{i}", "importance": 3} for i in range(20)]
+    got = retrieval.pick(es, fake_embed([e["text"] for e in es]), fake_embed(["你还记得我家狗荷包蛋吗"])[0], 10)
+    assert len(got) == 8 and got[0]["entry"] is es[0], "很久以前、最相关的那条没挑中"
+
+
+def judge_deeds(night, deeds, past=1, guest=amei, trust=1, met=5, entries=None):
+    shop([guest])
+    imp = reflect.Impression(guest); imp.trust = trust
+    entries = entries or [{"night": n, "text": f"第{n}晚的事"} for n in range(1, night + 1)]
+    says["反思"] = json.dumps({"看法": [{"一句": "老板靠谱", "根据": [night - 1]}, {"一句": "没根据", "根据": [99]}], "老板做的事": deeds}, ensure_ascii=False)
+    imp.reflect(night, entries, met, fake_embed([e["text"] for e in entries]))
+    return imp
+
+
+GOOD = {"事": "照她说的改了", "类别": "回应得好", "对上哪一条": "把你当同行，不当可怜人", "根据": [2]}
+OVER = {"事": "可怜她", "类别": "越界", "根据": [2]}
+
+
+def trust_up_down():
+    assert judge_deeds(3, [GOOD]).trust == 2, "回应得好没升一档"
+    assert judge_deeds(3, [GOOD, GOOD]).trust == 2, "一晚升了不止一档"
+    assert judge_deeds(3, [OVER], trust=3).trust == 2, "越界没降一档"
+    assert judge_deeds(3, [GOOD, OVER], trust=2).trust == 2, "好坏都有，应该不变"
+    assert judge_deeds(3, []).trust == 1, "什么都没发生，信任变了"
+
+
+def trust_ceiling():
+    assert judge_deeds(3, [GOOD], met=2).trust == 1, "见两次就升到第 2 档了"
+    assert [reflect.Impression(xiaobai).ceiling(n) for n in (1, 2, 3, 7, 8)] == [1, 2, 3, 3, 4], "小白的上限不对"
+    assert [reflect.Impression(amei).ceiling(n) for n in (1, 2, 3, 5, 7)] == [1, 1, 2, 3, 4], "阿梅的上限不对"
+
+
+def basis_checked():
+    imp = judge_deeds(3, [{**GOOD, "根据": [0]}])
+    assert imp.trust == 1, "根据全是以前的事，也算了一次"
+    assert [x["一句"] for x in imp.now["看法"]] == ["老板靠谱"], "没有根据的看法也收了"
+    assert judge_deeds(3, [{**GOOD, "对上哪一条": "人特别好"}]).trust == 1, "对不上她看重的，也算回应得好"
+    assert judge_deeds(3, [{**GOOD, "对上哪一条": "说到做到"}]).trust == 1, "说到做到没有以前的根据，也算了"
+
+
+def kindness_to_others():
+    es = [{"night": 1, "text": "一"}, {"night": 2, "text": "二"}, {"night": 3, "text": "听见老板夸小白", "heard": "小白"}]
+    assert judge_deeds(3, [GOOD], entries=es).trust == 1, "老板对别人的好，算成了对她好"
+
+
+def regard_needs_meeting():
+    s = shop([amei]); r = regard.Regard(amei)
+    assert r.reflect(xiaobai, "小白", 1, [{"night": 1, "text": "吃了面"}], 1) == (None, []), "没碰见也改了对他的看法"
+    assert s
+
+
+def speak_once():
+    s = shop(); seat = s.seats["amei"]; s.speak_say(seat, "单子贴了没？")
+    assert seat not in s.speak_who(), "一晚能主动开口两次"
+    assert s.seats["amei"] not in s.speak_who("amei") and "单子" in str(s.seats["xiaobai"].heard), "主动说的，旁边没听见"
+
+
+def speak_format():
+    s = shop(); seat = s.seats["amei"]; m = [{"content": ""}, {"content": ""}]
+    assert s.speak_read(seat, m, "乱写一通") == "" and s.speak_read(seat, m, '{"选": "不说话", "内容": "哈"}') == "", "没说要开口，也替她说了"
+
+
+def aside_flow():
+    s = shop(); says["阿梅"] = says["小白"] = '{"选": "说话", "内容": "聊唱歌。"}'
+    s.aside_start(); n = 0
+    while s.aside_next()["who"]:
+        n += 1
+    assert n == game.ASIDE_MAX, "停不下来，或者没到上限就停了"
+    s.aside_end(2)
+    assert len(s.asides[0]) == 2, "还没演出来的也算聊过了"
+    assert all(e["with"] for x in s.seats.values() for e in x.diary.entries), "聊天没记进两本日记"
+    s.say("你好", "amei")
+    assert "老板没听见" in prompt_of("阿梅"), "刚聊过的，自己不知道"
+
+
+def who_comes():
+    random.seed(1); visits, came = {}, []
+    for night in range(1, 301):
+        tonight = [g.KEY for g in menu.who_comes(BOTH, night, visits)]
+        came.append(tonight)
+        for k in tonight:
+            visits.setdefault(k, []).append(night)
+    assert came[0] == ["amei"] and "xiaobai" in came[1] and all(came), "第 1、2 晚谁来不对，或者有一晚没人来"
+    gap = max(b - a for a, b in zip(visits["xiaobai"], visits["xiaobai"][1:]))
+    assert gap <= 3 and 0.6 < len(visits["xiaobai"]) / 300 < 0.85, "小白来得太多、太少，或者连着三晚没来"
+
+
+def menu_ok():
+    for _ in range(200):
+        tonight = menu.pick_tonight(BOTH); every = [d for v in tonight.values() for d in v]
+        assert len(tonight["饭菜"]) == 6 and len(tonight["甜点"]) == 2 and len(set(every)) == len(every), "菜单道数不对"
+        assert all(d in menu.PRICES for d in every) and all(any(d in every for d in g.LIKES) for g in BOTH), "有菜没标价，或者没有他爱吃的"
+
+
+def recorder_pronoun():
+    d = shop([amei]).seats["amei"].diary
+    says["记录员"] = "老板说小白会弹吉他，其他没说。\n重要度：4"; d.write_point([{"role": "user", "content": "x"}]); assert not d.rewrites, "「吉他」被当成了「他」"
+    says["记录员"] = "他说会唱歌。\n重要度：4"; d.write_point([{"role": "user", "content": "x"}]); assert d.rewrites, "写了「他」，没让重写"
+
+
+def layers():
+    s = shop([amei]); [s.say(f"我家小狗叫荷包蛋{i}", "amei") for i in range(7)]
+    for layer, has in ((1, False), (2, True), (3, True), (4, True)):
+        seen.clear(); s.taste(layer, "我家狗叫什么", "amei")
+        assert ("荷包蛋0" in seen[-1][1].split("\n【你记得的事】\n")[-1] and "\n【你记得的事】\n" in seen[-1][1]) == has, f"第 {layer} 层看到的记忆不对"
+    assert "信任：第" in seen[-1][1], "第 4 层没带上信任"
+    n = len(s.seats["amei"].diary.entries); s.taste(4, "测试", "amei"); assert len(s.seats["amei"].diary.entries) == n, "尝调料也写进了日记"
+
+
+def prices_in_prompt():
+    s = shop([amei]); s.say("你好", "amei"); assert "手冲咖啡 15元" in prompt_of("阿梅"), "她看不到价钱"
+
+
+def web_text():
+    for f in ("app.js", "art.js"):
+        code = (ROOT / "web" / f).read_text(encoding="utf-8")
+        assert not re.search(r"'<[^'`\n]*\$\{[^'`\n]*>'", code), f"{f} 里有 ${{}} 写在普通引号里，会原样显示出来"
+
+
+CHECKS = [
+    ("谁知道什么", "大声说的，旁边听得见", heard_loud), ("谁知道什么", "小声说的，提示词和日记里都没有", heard_whisper),
+    ("谁知道什么", "没来的那晚，他不知道", absent), ("谁知道什么", "没介绍过，叫不出名字", names),
+    ("记忆", "超过 5 个来回，最早的当场写进日记", recent_ten), ("记忆", "打烊时剩下的一起写", close_writes_all),
+    ("记忆", "接着开店，今晚一样不少", resume), ("记忆", "今晚的日记标着「今晚」", tonight_label),
+    ("记忆", "检索挑得中很久以前最相关的", pick_relevant), ("记忆", "记录员：「吉他」不算「他」", recorder_pronoun),
+    ("记忆", "尝调料：每层看到的记忆对", layers),
+    ("点菜上菜", "点菜说简称也认得，闲聊不算", order_short), ("点菜上菜", "说了简称，日记不写成「我没点」", order_noted),
+    ("点菜上菜", "没点的菜、定制都记进日记", unasked), ("点菜上菜", "菜单上没有的端不上去", off_menu),
+    ("点菜上菜", "别人的菜不在她桌上", own_table), ("点菜上菜", "没上的菜不会吃完", not_yet),
+    ("点菜上菜", "价钱在她看得到的地方", prices_in_prompt), ("点菜上菜", "菜单道数、价钱、爱吃的", menu_ok),
+    ("信任", "好升一档、坏降一档、每晚最多一档", trust_up_down), ("信任", "见几次定的上限", trust_ceiling),
+    ("信任", "没有根据的不收", basis_checked), ("信任", "老板对别人的好，不算对她好", kindness_to_others),
+    ("信任", "没碰见，对他的看法不变", regard_needs_meeting),
+    ("自己做主", "一晚只主动开口一次，旁边听得见", speak_once), ("自己做主", "没选说话，就不替她说", speak_format),
+    ("自己做主", "后厨聊天：有上限、能打断、记两本日记", aside_flow), ("自己做主", "每晚谁来", who_comes),
+    ("画面", "给代码看的标记不漏出来", tags), ("画面", "网页没有漏出来的 ${}", web_text),
+]
+
+
+def broken():
+    """每一种弄坏的办法，和它应该被哪几题抓住。"""
+    S, D, I = game.Shop, diary.Diary, reflect.Impression
+    talk, tick = S._talk, scene.Scene.serve
+    yield "小声说的，旁边也听见", heard_whisper, patch.object(S, "_talk", lambda self, seat, p, whisper=False: talk(self, seat, p, False))
+    yield "大声说的，旁边听不见", heard_loud, patch.object(S, "_others", lambda self, seat: [])
+    yield "没来的人也写进日记", absent, patch.object(D, "__init__", (lambda real: lambda self, g: (real(self, g), self.entries.append({"night": 1, "text": "腌萝卜", "importance": 5}), self.vectors.append(fake_embed(["萝卜"])[0]))[0])(D.__init__))
+    yield "没介绍也知道名字", names, patch.object(scene.Scene, "label", lambda self, a, b: b.NAME)
+    yield "挤出去的不写日记", recent_ten, patch.object(S, "_write_diary", lambda self, *a, **k: None)
+    yield "打烊不写剩下的", close_writes_all, patch.object(S, "_close_seat", lambda self, seat, step: None)
+    yield "接着玩丢了最近几句", resume, patch.object(S, "_restore", lambda self, data: None)
+    yield "日记不标今晚", tonight_label, patch.object(retrieval, "as_text", lambda p, n: "\n".join(f"第 {s['entry']['night']} 晚：{s['entry']['text']}" for s in p))
+    yield "检索只看新近", pick_relevant, patch.object(retrieval, "score_all", lambda es, vs, q, n: [{"entry": e, "total": e["night"]} for e in sorted(es, key=lambda e: -e["night"])])
+    yield "点菜只认全名", order_noted, patch.object(game, "ordered_in", menu.dishes_in)
+    yield "点菜只认全名", order_short, patch.object(menu, "ordered_in", menu.dishes_in)
+    yield "没点的不记", unasked, patch.object(scene.Scene, "meal_notes", lambda self, g: [("吃了面。", 2)])
+    yield "菜单外的也认", off_menu, patch.object(game, "dishes_in", lambda t, m: ["佛跳墙"])
+    yield "菜端错桌", own_table, patch.object(scene.Scene, "serve", lambda self, g, *a: tick(self, amei, *a))
+    yield "标记不去掉", tags, patch.object(scene, "STRAY_TAG", re.compile("$^"))
+    yield "没上的也能吃完", not_yet, patch.object(scene.Scene, "finish", lambda self, g, d: self.table.setdefault(g.KEY, []).append({"菜": d, "吃完": True, "上桌": 0}))
+    yield "没有上限", trust_ceiling, patch.object(I, "ceiling", lambda self, n: 4)
+    yield "信任从来不变", trust_up_down, patch.object(I, "ceiling", lambda self, n: 1)
+    yield "旁听的也算对她好", kindness_to_others, _heard_counts()
+    yield "他字查得太宽", recorder_pronoun, patch.object(diary.re, "search", (lambda real: lambda p, s, *a: real("他|她" if p.startswith("(?<![吉其]") else p, s, *a))(re.search))
+    yield "能一直主动开口", speak_once, patch.object(game, "SPEAK_MAX", 99)
+    yield "没选说话也说", speak_format, patch.object(S, "speak_read", lambda self, seat, m, a: a)
+    yield "演到一半也全算", aside_flow, patch.object(S, "aside_end", (lambda real: lambda self, shown=None: real(self))(S.aside_end))
+    yield "第一晚小白就来", who_comes, patch.object(xiaobai, "FIRST_NIGHT", 1)
+    yield "第 1 层也给日记", layers, patch.object(S, "_remember", (lambda real: lambda self, seat, p, layer: real(self, seat, p, max(2, layer)))(S._remember))
+    yield "有菜没标价", menu_ok, patch.object(menu, "PRICES", {})
+    yield "不给看价钱", prices_in_prompt, patch.object(scene, "menu_text", lambda t: "面")
+    yield "不相关也收看法", basis_checked, patch.object(reflect.Impression, "reflect", (lambda real: lambda self, *a: (real(self, *a), setattr(self, "trust", 2))[0])(I.reflect))
+    yield "没碰见也想他", regard_needs_meeting, patch.object(regard.Regard, "reflect", lambda self, *a: ({}, []))
+
+
+def _heard_counts():
+    real = reflect.Impression.reflect
+    return patch.object(reflect.Impression, "reflect", lambda self, n, es, *a: real(self, n, [{k: v for k, v in e.items() if k != "heard"} for e in es], *a))
+
+
+def run(check):
+    try:
+        check()
+        return ""
+    except AssertionError as error:
+        return str(error) or "没过"
+    except Exception as error:
+        return f"程序报错：{type(error).__name__} {error}"
+
+
+def run_all():
+    return [(kind, name, run(check)) for kind, name, check in CHECKS]
+
+
+def main():
+    with patch.object(game, "chat", fake_chat), patch.object(diary, "chat", fake_chat), patch.object(reflect, "chat", fake_chat), \
+            patch.object(regard, "chat", fake_chat), patch.object(game, "embed", fake_embed), patch.object(diary, "embed", fake_embed):
+        rows = run_all()
+        for kind, name, why in rows:
+            print(f"{'✗' if why else '✓'} {kind}：{name}" + (f"　→ {why}" if why else ""))
+        print(f"\n规则题：{sum(not r[2] for r in rows)}/{len(rows)} 过")
+        if "--break" in sys.argv:
+            caught, names_ = 0, {c: n for _, n, c in CHECKS}
+            print("\n故意弄坏，看抓不抓得住：")
+            tried = list(broken())
+            for how, check, fault in tried:
+                with fault:
+                    why = run(check)
+                caught += bool(why)
+                print(f"{'✓ 抓住了' if why else '✗ 没抓住'}　弄坏「{how}」→ {names_[check]}" + (f"：{why}" if why else ""))
+            print(f"\n弄坏 {len(tried)} 种，抓住 {caught} 种")
+            return caught < len(tried) or any(r[2] for r in rows)
+    return any(r[2] for r in rows)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

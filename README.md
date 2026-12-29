@@ -122,15 +122,22 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 
 | 档 | 命令 | 什么时候用 |
 |---|---|---|
+| **一次全考** | `python3 eval/all.py --yes` | 最贵，开考前先想好。改完一大块再考：下面这些全跑，合成一张按「本事」排的总成绩单 |
+| 规则题 | `python3 eval/rules.py` | 改了任何代码都先跑：30 条规则，几秒，不花钱。加 `--break` 会故意弄坏 29 种，看题目抓不抓得住 |
+| 考官自测 | `python3 eval/judge_check.py` | 改了题目或判卷标准：每题给裁判一句对的、一句错的，看分不分得清 |
 | 小测 | `python3 eval/quick.py` | 只改了记录员：拿录好的对话让记录员重写，不重玩 |
 | 反思小测 | `python3 eval/reflect_quick.py` | 只改了反思：拿存好的日记直接反思 |
 | 只重判 | `python3 eval/exam.py --judge-only eval/results/文件夹` | 只改了判卷规则，不重考 |
 | 只考几层 | `python3 eval/exam.py --layers 3 --runs 3` | 只改了某一层 |
-| 全考 | `python3 eval/exam.py` | 第 1～4 层各 3 遍，最贵，改完一大块再考 |
-| 多位客人 | `python3 eval/company.py` | 改了旁听、小声说、谁来、主动开口：连过三晚，26 题，代码判 |
+| 阿梅主考卷 | `python3 eval/exam.py` | 第 1～4 层各 3 遍，最贵，改完一大块再考 |
+| 多位客人 | `python3 eval/company.py` | 改了旁听、小声说、谁来、后厨、主动开口：连过三晚。加 `--break whisper` 或 `--break names` 是故意弄坏 |
+| 小白 | `python3 eval/xiaobai.py` | 改了小白或信任：好老板四晚、劝退老板三晚 |
+| 好老板、凶老板 | `python3 eval/good.py`、`python3 eval/rude.py` | 改了反思或信任：看阿梅的信任升降对不对 |
 | 填人工判定 | `python3 eval/exam.py --apply eval/results/文件夹` | 不花钱 |
 
 **判卷**：每道题两个裁判（deepseek-flash 和 gpt-6-luna）都判，意见一样才算数。不一样的放进 `待你判.md`，在「你的判定：」后面写上结论，再运行 `--apply`，成绩单就换上人工判定。
+
+**没考完整就不算成绩**：模型连不上时考试会直接停下。`402` 是 DeepSeek 余额不足，`429` 是问得太密（会先自动等一等再试）。
 
 每次考试和小测最后都有一张「这次花了多少」的表（`usage.py` 记的）。
 

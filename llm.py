@@ -1,6 +1,10 @@
 # 和模型说话的地方：把一串消息发给 deepseek-flash，拿回一句回复。
 # key 放在本文件夹的 .env 里。程序不会打印 key。
 import json
+import os
+import random
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -9,6 +13,20 @@ import usage                      # 花费统计（只在考试时记）
 MODEL = "deepseek-flash"          # 演 NPC 的模型就是在这一行选的
 URL = "https://api.deepseek.com/chat/completions"
 ENV_FILES = [Path(__file__).parent / ".env"]
+
+
+def post(request, timeout):
+    """把请求发出去。对方说「太忙了」（429 或 5xx）就等一等再试；别的错照样报。
+    玩游戏时最多等 4 秒左右；考试时（有 AFTERHOURS_USAGE）同时问的人多，肯多等几次。"""
+    waits = (2, 5, 10, 20, 40) if os.environ.get("AFTERHOURS_USAGE") else (1, 3)
+    for wait in (*waits, None):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            if wait is None or not (error.code == 429 or error.code >= 500):
+                raise
+            time.sleep(wait * random.uniform(0.7, 1.3))      # 错开一点，免得大家又同时来问
 
 
 def load_key(name="DEEPSEEK_API_KEY"):
@@ -47,8 +65,7 @@ def _call(messages, temperature, max_tokens, who):
         "Content-Type": "application/json",
         "Authorization": f"Bearer {key}",
     })
-    with urllib.request.urlopen(request, timeout=180) as response:
-        data = json.load(response)
+    data = post(request, timeout=180)
     usage.log(who, MODEL, data.get("usage"))
     return (data["choices"][0]["message"].get("content") or "").strip()
 
@@ -68,7 +85,6 @@ def embed(texts):
         "Content-Type": "application/json",
         "Authorization": f"Bearer {key}",
     })
-    with urllib.request.urlopen(request, timeout=60) as response:
-        data = json.load(response)
+    data = post(request, timeout=60)
     usage.log("向量", EMBED_MODEL, data.get("usage"))
     return [item["embedding"] for item in data["data"]]

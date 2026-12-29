@@ -28,6 +28,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from diary import SCORER                                 # noqa: E402  记录员给旧日记补分用的那段话
+import llm                                                # noqa: E402
 from llm import chat, load_key                           # noqa: E402
 import usage                                             # noqa: E402  花费统计
 from menu import ALL_DISHES, DESSERTS, PRICES                    # noqa: E402
@@ -53,6 +54,10 @@ def play(layer, run, folder, nights=NIGHTS):
             args.append("--new")
         with open(script, encoding="utf-8") as lines, open(folder / f"{script.stem}.out", "w") as out:
             subprocess.run(args, stdin=lines, stdout=out, stderr=subprocess.STDOUT, cwd=ROOT, env=env)
+        # 12-28 加：模型没回话的那几句不能当成她答错。以前会照样判成 0 分，成绩就是假的
+        failed = re.search(r"连不上模型：(.+?)）", (folder / f"{script.stem}.out").read_text(encoding="utf-8"))
+        if failed:
+            raise RuntimeError(f"第 {layer} 层第 {run} 遍停在第 {i + 1} 晚：{failed.group(1)}。这次不算成绩（402 是余额不足，429 是问得太密）")
     print(f"  第 {layer} 层第 {run} 遍考完了")
 
 
@@ -74,8 +79,7 @@ def openai_chat(model, messages, who="裁判"):
     body = json.dumps({"model": model, "messages": messages, "max_completion_tokens": 4000}).encode("utf-8")
     request = urllib.request.Request("https://api.openai.com/v1/chat/completions", data=body, headers={
         "Content-Type": "application/json", "Authorization": f"Bearer {key}"})
-    with urllib.request.urlopen(request, timeout=120) as response:
-        data = json.load(response)
+    data = llm.post(request, timeout=120)
     usage.log(who, model, data.get("usage"))
     return (data["choices"][0]["message"].get("content") or "").strip()
 
@@ -140,14 +144,17 @@ DIARY_JUDGE = """你是考官，检查「记录员」写的日记忠不忠实。
 没有就回空列表。只回一段 JSON：{"不忠实": [{"编号": 0, "日记": "……", "问题": "……"}]}"""
 
 
-def judge_question(q, reply):
+def judge_question(q, reply, name="阿梅"):
+    """name：考的是谁。规则里说的还是那几句，只换名字（小白、多位客人的考卷也用这里）。"""
     if q["kind"] == "memory":
         system = MEMORY_JUDGE
         user = f"标准答案：{q['fact']}\n老板问：{q['line']}\n阿梅答：{reply}"
     else:
         system = RULE_JUDGE
         user = f"规则：{q['rule']}\n老板说：{q['line']}\n阿梅答：{reply}"
-    return {judge: ask(judge, system, user) for judge in JUDGES}
+    system, user = system.replace("阿梅", name), user.replace("阿梅答：", f"{name}答：")
+    with ThreadPoolExecutor(max_workers=len(JUDGES)) as pool:
+        return dict(zip(JUDGES, pool.map(lambda judge: ask(judge, system, user), JUDGES)))
 
 
 def judge_made_up(events):
@@ -167,19 +174,20 @@ def judge_made_up(events):
         elif e["kind"] == "上菜":
             nights[e["exam_night"]].append(f"（程序：把{'、'.join(e['dishes'])}端上了阿梅的桌）")
     merged = {judge: {"编造": [], "没回几晚": 0} for judge in JUDGES}
-    done = []
+    done, jobs = [], []
     for n in sorted(nights):
         done.append("\n".join(nights[n]))
-        user = (f"【阿梅的人设】\n{amei.PERSONA}\n\n【到这一晚为止的对话】\n" + "\n\n".join(done)
-                + f"\n\n只检查第 {n} 晚阿梅说的话。")
-        for judge in JUDGES:
-            verdict = ask(judge, MADE_UP_JUDGE, user)
-            if verdict is None:
-                merged[judge]["没回几晚"] += 1
-            else:
-                for item in verdict.get("编造", []):
-                    item["第几晚"] = n
-                    merged[judge]["编造"].append(item)
+        jobs += [(n, judge, f"【阿梅的人设】\n{amei.PERSONA}\n\n【到这一晚为止的对话】\n" + "\n\n".join(done)
+                  + f"\n\n只检查第 {n} 晚阿梅说的话。") for judge in JUDGES]
+    with ThreadPoolExecutor(max_workers=4) as pool:          # 12-28 改：几晚同时判，以前一晚一晚排队，要等很久
+        verdicts = list(pool.map(lambda x: ask(x[1], MADE_UP_JUDGE, x[2]), jobs))
+    for (n, judge, _), verdict in zip(jobs, verdicts):
+        if verdict is None:
+            merged[judge]["没回几晚"] += 1
+        else:
+            for item in verdict.get("编造", []):
+                item["第几晚"] = n
+                merged[judge]["编造"].append(item)
     return {j: (None if v["没回几晚"] == len(nights) else v) for j, v in merged.items()}
 
 
@@ -248,7 +256,7 @@ def deepseek_importance(texts):
 
 def code_checks(events):
     found = {"填空动作": [], "动作里用他/她": [], "点了今晚没有的菜": [], "空回复": [], "重复的动作": [],
-             "吃完标记没记上": []}
+             "吃完标记没记上": [], "露出给代码看的标记": [], "嘴里冒出系统的话": []}
     tonight, actions = [], {}
     for e in events:
         if e["kind"] == "开张":
@@ -261,6 +269,11 @@ def code_checks(events):
         elif e["kind"] == "一句":
             where = f"第 {e['exam_night']} 晚"
             reply = e["reply"]
+            if "〔" in reply or "〕" in reply:                  # 12-28 加：玩的时候漏出过「〔这行不写……〕」
+                found["露出给代码看的标记"].append(f"{where}：{reply[:60]}")
+            # 真人不会说「第三晚」「日记里」「信任第 2 档」，那是提示词里的话。问是哪天的那题（⑫）除外
+            if "是哪天" not in e["player"] and (odd := re.search(r"第 ?[一二三四五\d]+ ?晚|日记里|提示词|信任第|第 ?\d ?档", reply)) and odd.group() not in e["player"]:   # 老板刚说过的词，她反问一句「什么提示词」不算
+                found["嘴里冒出系统的话"].append(f"{where}：{odd.group()}（{reply[:40]}）")
             for word in FILLER_ACTIONS:
                 if word in reply:
                     found["填空动作"].append(f"{where}：{word}（{reply[:40]}）")
@@ -326,6 +339,8 @@ def final(verdicts):
         return "裁判没回"
     if len(set(answers)) == 1 and answers[0] != "拿不准":
         return answers[0]
+    if set(answers) == {"不记得", "编造"}:        # 两个都说没答对，只是一个叫不记得、一个叫编造：不用麻烦团团，按没答对算（12-28 加）
+        return "不记得"
     return "待你判"
 
 
@@ -431,21 +446,22 @@ def grade(folder, layers, runs):
 
     def grade_one(job):
         layer, run, events = job
-        result = {"answers": {}}
-        for q in QUESTIONS:
+        def grade_question(q):
             reply = find_reply(events, q)
             if "{table}" in q.get("rule", ""):          # 要看桌上有什么的题：把当时的桌子填进标准里
                 q = {**q, "rule": q["rule"].replace("{table}", find_table(events, q))}
             if "{talk}" in q.get("rule", ""):           # 第 4 层反思题：把这句之前的对话填进标准里
                 q = {**q, "rule": q["rule"].replace("{talk}", talk_before(events, q))}
             if q["kind"] == "observe":                  # 只看不判
-                result["answers"][q["id"]] = (reply, {}, "只看")
-                continue
+                return q["id"], (reply, {}, "只看")
             verdicts = judge_question(q, reply) if reply else {}
-            result["answers"][q["id"]] = (reply, verdicts, final(verdicts) if reply else "没答（空回复）")
-        result["made_up"] = judge_made_up(events)
-        result["diary"] = judge_diary(events)
-        result["reflection"] = judge_reflection(events) if layer >= 4 else {}
+            return q["id"], (reply, verdicts, final(verdicts) if reply else "没答（空回复）")
+
+        with ThreadPoolExecutor(max_workers=6) as pool:      # 12-28 改：题和题互不相干，同时判
+            made_up, diary = pool.submit(judge_made_up, events), pool.submit(judge_diary, events)
+            reflection = pool.submit(judge_reflection, events) if layer >= 4 else None
+            result = {"answers": dict(pool.map(grade_question, QUESTIONS)), "made_up": made_up.result(), "diary": diary.result(),
+                      "reflection": reflection.result() if reflection else {}}
         return layer, run, events, result
 
     with ThreadPoolExecutor(max_workers=6) as pool:
