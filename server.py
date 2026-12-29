@@ -3,7 +3,9 @@
 # 规则都在 game.py，这里只做三件事：收网页发来的动作、叫 game.py 去做、把结果变成网页能画的 JSON。
 # 存档和终端版分开，放在 web/saves/：
 #   我的小馆/     自己玩的
-#   熟客第六晚/   演示用，每次开始都从 web/demo_night5/ 重新拷一份
+#   熟客第六晚/   演示用，点「重新开始」会从 web/demo_night5/ 重新拷一份
+#   老友第十晚/   演示用，同上，从 web/demo_night9/ 拷
+#   每份里的 tonight.json 是「今晚聊到哪了」：说一句存一次，退回门口、关掉后台都能接着聊；打烊后就删掉
 #   旧的/         点「从第一晚开始」时，原来的存档会挪到这里，不会删
 import json
 import shutil
@@ -20,52 +22,91 @@ from scene import Scene
 
 PORT = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else 8900
 WEB = Path(__file__).parent / "web"
-MINE, DEMO = WEB / "saves" / "我的小馆", WEB / "saves" / "熟客第六晚"
+SAVES = WEB / "saves"
+FOLDERS = {"mine": "我的小馆", "six": "熟客第六晚", "ten": "老友第十晚"}
+PACKED = {"six": WEB / "demo_night5", "ten": WEB / "demo_night9"}     # 两份演示存档的原件
 LOOK = WEB / "look.json"               # 店里东西的位置、大小、颜色
 GUESTS = [amei, xiaobai]             # 全部客人；今晚谁来，每晚开张时由代码排（menu.py 的 who_comes）
 TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png"}
 
 shop = None                          # 正在营业的这一晚
 closed = False                       # 这一晚打烊了没有
-folder = MINE                        # 现在用的是哪份存档
+which = "mine"                       # 现在用的是哪份存档
 talk = []                            # 今晚说过的话，刷新网页也不会丢
 lock = threading.Lock()              # 一次只做一件事，免得连点两下把日记写乱
 
 
-def start(slot):
-    """开张。new：从第一晚开始；continue：接着自己的存档；demo：熟客的第六晚；next：打烊后到下一晚。"""
-    global shop, closed, folder, talk
+def peek(name):
+    """这份存档到哪了：第几晚、今晚打烊了没有、说过几句话。没有存档返回 None。"""
+    scene = SAVES / FOLDERS[name] / "scene.json"
+    if not scene.exists():
+        return None
+    night, kept = json.loads(scene.read_text(encoding="utf-8"))["night"], unfinished(name)
+    if name in PACKED and not kept and night == json.loads((PACKED[name] / "scene.json").read_text(encoding="utf-8"))["night"]:
+        return None                      # 演示存档刚拷出来、还没开张
+    return {"night": night, "going": bool(kept), "said": len(kept["talk"]) if kept else 0}
+
+
+def unfinished(name):
+    """今晚聊到一半的记录。没有、或者对不上现在是第几晚，就返回 None。"""
+    place = SAVES / FOLDERS[name]
+    try:
+        kept = json.loads((place / "tonight.json").read_text(encoding="utf-8"))
+        return kept if kept["shop"]["night"] == json.loads((place / "scene.json").read_text(encoding="utf-8"))["night"] else None
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def keep():
+    """把今晚聊到哪了存下来。先写到旁边再换名字，写到一半断电也不会坏。"""
+    file = SAVES / FOLDERS[which] / "tonight.json"
+    if closed:
+        file.unlink(missing_ok=True)
+        return
+    new = file.with_suffix(".new")
+    new.write_text(json.dumps({"talk": talk, "shop": shop.snapshot()}, ensure_ascii=False), encoding="utf-8")
+    new.replace(file)
+
+
+def start(slot, name="mine"):
+    """开张。new：从头开始（自己的从第一晚，演示的重新拷一份）；continue：接着这份存档；next：打烊后到下一晚。"""
+    global shop, closed, which, talk
     if slot == "next":
         if not (shop and closed):
             raise ValueError("今晚还没打烊")
-    elif slot == "demo":
-        folder = DEMO
-        shutil.rmtree(DEMO, ignore_errors=True)
-        shutil.copytree(WEB / "demo_night5", DEMO)
-    elif slot in ("new", "continue"):
-        folder = MINE
-        if slot == "new" and MINE.exists():
-            old = WEB / "saves" / "旧的"
+    elif slot in ("new", "continue") and name in FOLDERS:
+        which, place = name, SAVES / FOLDERS[name]
+        if slot == "new" and name in PACKED:
+            shutil.rmtree(place, ignore_errors=True)
+            shutil.copytree(PACKED[name], place)
+        elif slot == "new" and place.exists():
+            old = SAVES / "旧的"
             old.mkdir(exist_ok=True)
-            MINE.rename(old / f"{datetime.now():%m%d-%H%M%S}")
+            place.rename(old / f"{datetime.now():%m%d-%H%M%S}")
     else:
         raise ValueError("没有这个存档")
-    game.use_saves(folder)
+    game.use_saves(SAVES / FOLDERS[which])
+    kept = unfinished(which) if slot == "continue" else None
+    if kept:                             # 今晚聊到一半：还是这一晚，接着聊
+        guests = [g for g in GUESTS if g.KEY in kept["shop"]["guests"]]
+        shop = game.Shop(guests, layer=4, tell=lambda line: None, everyone=GUESTS, resume=kept["shop"])
+        closed, talk = False, kept["talk"]
+        return
     before = Scene()                     # 开张之前的场景记忆：只读一下以前谁哪晚来过
-    tonight = GUESTS if slot == "demo" else who_comes(GUESTS, before.night + 1, before.visits)     # 演示的第六晚固定两位都来
+    tonight = GUESTS if slot == "new" and which in PACKED else who_comes(GUESTS, before.night + 1, before.visits)     # 演示的那一晚固定两位都来
     shop = game.Shop(tonight, layer=4, tell=lambda line: None, everyone=GUESTS)
     closed, talk = False, []
+    keep()
 
 
 def state():
     """网页要画的全部东西。"""
-    saved = MINE / "scene.json"
-    mine = json.loads(saved.read_text(encoding="utf-8"))["night"] if saved.exists() else 0
+    saves = {name: peek(name) for name in FOLDERS}
     if not shop:
-        return {"open": False, "myNight": mine}
+        return {"open": False, "saves": saves}
     scene = shop.scene
     return {
-        "open": True, "closed": closed, "demo": folder == DEMO, "myNight": mine,
+        "open": True, "closed": closed, "which": which, "saves": saves,
         "night": scene.night, "round": scene.round, "talk": talk, "asides": shop.asides,
         "menu": {kind: [{"name": d, "price": PRICES[d]} for d in items] for kind, items in shop.tonight.items()},
         "guests": [guest_state(seat) for seat in shop.seats.values()],
@@ -82,7 +123,7 @@ def guest_state(seat):
         "table": [{"name": d["菜"], "done": d["吃完"], "note": d.get("备注", "")} for d in scene.table.get(guest.KEY, [])],
         "diary": seat.diary.entries, "trust": imp.trust, "ceiling": imp.ceiling(met),
         "levels": guest.TRUST_LEVELS, "log": imp.log, "view": imp.now, "pastViews": imp.history,
-        "others": [{"key": o.KEY, "name": o.NAME, "ta": o.TA, "start": guest.KNOWS.get(o.KEY, ""), "nights": len(scene.together(guest, o)),
+        "others": [{"key": o.KEY, "name": o.NAME, "ta": o.TA, "nights": len(scene.together(guest, o)),
                     **seat.regard.page(o)} for o in GUESTS if o.KEY != guest.KEY and scene.together(guest, o)],
     }
 
@@ -91,13 +132,14 @@ def after(result, to):
     """一句说完：能留下的记进 talk，连同最新的画面一起交给网页。"""
     if result["kind"] == "回话":
         talk.append({"to": to, **{k: result[k] for k in ("player", "reply", "picked", "whisper")}})
+    keep()                               # 先存再画，主界面上的句数才是最新的
     return {"result": result, "state": state()}
 
 
 def act(path, body):
     global closed
     if path == "/api/start":
-        start(body.get("slot"))
+        start(body.get("slot"), body.get("save") or "mine")
         return {"state": state()}
     if not shop:
         raise ValueError("还没开张")
@@ -181,7 +223,10 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/close":
                 return self.close_shop()
             with lock:
-                self.send(act(self.path, body))
+                answer = act(self.path, body)
+                if shop and not closed:
+                    keep()
+                self.send(answer)
         except KeyError:
             self.send({"error": "没有这个动作"}, 404)
         except ValueError as error:
@@ -213,6 +258,7 @@ class Handler(BaseHTTPRequestHandler):
                 print("打烊时出错：", repr(error))
                 line("出错", {"why": str(error)})
             closed = True
+            keep()
             shop.save_log(Path(__file__).parent / "logs")
             line("好了", {"state": state()})
 

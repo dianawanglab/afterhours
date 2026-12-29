@@ -63,8 +63,9 @@ class Seat:
 
 
 class Shop:
-    def __init__(self, guests, layer=3, trace=None, tell=print, everyone=None):
-        """guests 是今晚来的客人；everyone 是全部客人（有人没来时要用），不写就是只有 guests。"""
+    def __init__(self, guests, layer=3, trace=None, tell=print, everyone=None, resume=None):
+        """guests 是今晚来的客人；everyone 是全部客人（有人没来时要用），不写就是只有 guests。
+        resume：snapshot() 存下的「今晚聊到哪了」。给了就接着这一晚，不算新的一晚。"""
         self.guests, self.layer, self.tell, self.everyone = guests, layer, tell, everyone or guests
         self.trace = trace or Trace()
         self.scene = Scene(fresh=(layer == 1))
@@ -74,8 +75,9 @@ class Shop:
                 self.tell("（给以前的日记补上了重要度和向量）")
         self.asides = []          # 今晚老板去后厨时，客人自己聊的几段：[[{"who", "do", "text"}, …], …]
         self.aside = None         # 正在聊的这一段
-        self.tonight = pick_tonight(guests)
-        self.scene.start_night(guests)                  # 场景记忆：第几晚 +1，记下谁来了
+        self.tonight = resume["tonight"] if resume else pick_tonight(guests)
+        if not resume:
+            self.scene.start_night(guests)              # 场景记忆：第几晚 +1，记下谁来了
         self.header = f"第 {layer} 层 · 第 {self.scene.night} 晚"
         self.trace.event("开张", layer=layer, night=self.scene.night, menu=self.tonight)
         names = "、".join(g.NAME for g in guests)
@@ -83,6 +85,23 @@ class Shop:
                            "【今晚的菜单】", menu_text(self.tonight), "", HOW_TO_PLAY, ""]
         for g in guests:
             self.transcript += [g.OPENING, ""]
+        if resume:
+            self._restore(resume)
+
+    # ---- 今晚聊到一半，先存下来（12 月 28 日加：以前退回门口再进来，会直接变成新的一晚）----
+    def snapshot(self):
+        """今晚还没写进存档文件的东西：最近 10 条、刚旁听到的、菜单、后厨聊过的。日记和桌子本来就随时在存。"""
+        return {"night": self.scene.night, "guests": list(self.seats), "tonight": self.tonight, "asides": self.asides,
+                "transcript": self.transcript,
+                "seats": {k: {"messages": list(s.memory.messages), "ordered": sorted(s.ordered), "heard": s.heard, "last": s.last}
+                          for k, s in self.seats.items()}}
+
+    def _restore(self, data):
+        self.asides, self.transcript = data["asides"], data["transcript"]
+        for key, kept in data["seats"].items():
+            seat = self.seats[key]
+            seat.memory.messages.extend(kept["messages"])
+            seat.ordered, seat.heard, seat.last = set(kept["ordered"]), [tuple(x) for x in kept["heard"]], kept["last"]
 
     def seat(self, key=None):
         return self.seats[key] if key else next(iter(self.seats.values()))

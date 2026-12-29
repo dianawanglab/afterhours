@@ -192,10 +192,10 @@ const PANELS = {
     const why = (g, b) => { const l = b.map(i => g.diary[i]).filter(Boolean); return `因为：${l.slice(0, 2).map(e => `第 ${e.night} 晚「${esc(e.text)}」`).join('；')}${l.length > 2 ? `，还有 ${l.length - 2} 条日记` : ''}`; };
     const pages = S.guests.flatMap(g => g.others.map(o => {
       const nights = o.now ? [...o.history, o.now].reverse() : [], held = new Set(o.now?.看法.map(x => x.一句));
-      return `<section><h3>${esc(g.name)}眼里的${esc(o.name)}</h3><p class="tie">${o.now ? esc(o.now.算什么) : '不熟的人'}</p><p class="hint">一起在店里 ${o.nights} 晚</p>${nights.map(v => {
+      return `<section><h3>${esc(g.name)}眼里的${esc(o.name)}</h3>${o.now ? `<p class="tie">${esc(o.now.算什么)}</p><p class="hint">一起在店里 ${o.nights} 晚</p>` : `<p class="hint">${o.nights > 1 ? `一起在店里 ${o.nights} 晚，还没想过。` : '今晚第一次在店里碰见，还没想过。'}打烊以后，回家路上才会想。</p>`}${nights.map(v => {
         const fresh = v.看法.filter(x => Array.isArray(x.根据));
         return `<h4>第 ${v.night} 晚${v === o.now ? '' : `，那时算「${esc(v.算什么)}」`}</h4>` + (fresh.map(x => `<div class="slip${held.has(x.一句) ? '' : ' old'}"><p>${esc(x.一句)}</p><small>${why(g, x.根据)}</small></div>`).join('') || '<p class="hint">没有新的想法。</p>');
-      }).join('')}<h4>来这家店以前</h4><div class="slip old"><p>${esc(o.start.replaceAll('你', '我'))}</p></div></section>`;
+      }).join('')}</section>`;
     }));
     open('others', `<h2>他们眼里的对方</h2><p class="hint">每晚回家路上，客人也会想想坐在旁边的那一位。每一句都要在自己的日记里找得到根据；暗的是以前的想法。</p>${pages.length ? `<div class="two">${pages.join('')}</div>` : '<p class="hint">还没有客人在店里碰见过别人。</p>'}`);
   },
@@ -229,10 +229,6 @@ const PANELS = {
   close() {
     if (S.closed) return;
     open('ask', `<h2>今晚就到这儿？</h2><p>打烊以后，客人会把今晚的事写进日记，再想想你这个人。</p><div class="row"><button class="btn" id="yes" type="button">打烊</button><button class="btn quiet" id="no" type="button">再坐一会儿</button></div>`);
-  },
-  leave() {
-    if (S.closed || !S.talk.length) return door();
-    open('ask', `<h2>回到门口？</h2><p>今晚还没打烊。现在走的话，今晚说的话谁都不会写进日记。</p><div class="row"><button class="btn" id="go" type="button">回门口</button><button class="btn quiet" id="no" type="button">再坐一会儿</button></div>`);
   },
 };
 function order(name) {
@@ -283,11 +279,11 @@ async function closeShop() {
   $('.sheet').scrollTop = 1e6; $('#next').focus({ preventScroll: true }); setBusy(false);
 }
 
-async function begin(slot) {
+async function begin(slot, save) {
   if ($('#title').dataset.busy) return;
   $('#title').dataset.busy = 1; $('#wait').textContent = '擦桌子，写菜单，点灯……';
   try {
-    S = (await api('start', { slot })).state; enter();
+    S = (await api('start', { slot, save })).state; enter();
   } catch (e) { $('#wait').textContent = e.message; toast(e.message); }
   delete $('#title').dataset.busy;
 }
@@ -315,10 +311,10 @@ document.addEventListener('click', e => {
   if (t.dataset.layer) return taste(+t.dataset.layer);
   if (t.dataset.slot) {
     if (t.dataset.slot === 'new' && t.dataset.sure === '0') { t.dataset.sure = 1; t.querySelector('span').textContent = '再点一次就重新开始。原来的存档会收起来，不会删'; return; }
-    return begin(t.dataset.slot);
+    return begin(t.dataset.slot, t.dataset.save);
   }
   ({
-    back: () => PANELS.log(), exit: () => busy || PANELS.leave(), go: door, all: () => [1, 2, 3, 4].forEach(taste), yes: closeShop,
+    back: () => PANELS.log(), exit: () => busy || door(), all: () => [1, 2, 3, 4].forEach(taste), yes: closeShop,
     kitchen: () => PANELS.kitchen(), backin: () => comeBack(), both: () => comeBack(true), both2: () => PANELS.both(),
     quietly: () => { whisper = !whisper; focus(); $('#text').focus({ preventScroll: true }); },
     up: () => speak('serve', { dishes: G().wanted }, `（把${G().wanted.join('、')}端上桌）`),
@@ -347,9 +343,12 @@ $('#form').addEventListener('submit', e => { e.preventDefault(); const text = $(
 // 门口：换存档、换人玩，都从这里进
 function door() {
   $('#panel').hidden = true; $('#panel').innerHTML = ''; $('#next2')?.remove(); $('#wait').textContent = '';
-  const n = S.myNight;
-  $('#starts').innerHTML = (n ? `<button data-slot="continue"><b>接着开店</b><span>你的小馆，已经开了 ${n} 晚</span></button>` : '')
-    + `<button data-slot="new" ${n ? 'data-sure="0"' : ''}><b>从第一晚开始</b><span>谁都还不认识你</span></button><button data-slot="demo"><b>熟客的第六晚</b><span>演示存档：阿梅认识你五晚了，小白第一次来</span></button>`;
+  const at = s => s.going ? `第 ${s.night} 晚，${s.said ? `说到第 ${s.said} 句` : '刚开门'}` : `第 ${s.night} 晚打烊了，接下来是第 ${s.night + 1} 晚`;
+  const { mine: m, six, ten } = S.saves;
+  const demo = (save, s, name, about) => `<div><button data-slot="${s ? 'continue' : 'new'}" data-save="${save}"><b>${name}</b><span>${s ? '接着上次：' + at(s) : about}</span></button>${s ? `<button class="again" data-slot="new" data-save="${save}">重新开始</button>` : ''}</div>`;
+  $('#starts').innerHTML = (m ? `<div><button data-slot="continue" data-save="mine"><b>接着开店</b><span>你的小馆：${at(m)}</span></button></div>` : '')
+    + `<div><button data-slot="new" data-save="mine" ${m ? 'data-sure="0"' : ''}><b>从第一晚开始</b><span>谁都还不认识你</span></button></div>`
+    + demo('six', six, '熟客的第六晚', '演示存档：阿梅认识你五晚了，小白第一次来') + demo('ten', ten, '老友的第十晚', '演示存档：阿梅和小白已经认识四晚了');
   $('#title').classList.remove('gone'); $('#title').inert = false; $('#corner').hidden = true; $('#away').hidden = true; $('#stage').classList.remove('away');
 }
 // 店里东西的位置、大小、颜色：团团调好的样子，存在 web/look.json

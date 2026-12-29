@@ -82,7 +82,7 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 
 ### 网页版
 
-三个入口：继续自己的存档、从第一晚开始、「熟客的第六晚」（演示存档，来自评估中实际跑过的五晚）。
+四个入口：继续自己的存档、从第一晚开始，以及两份演示存档。「熟客的第六晚」来自评估中实际跑过的五晚，小白第一次来；「老友的第十晚」在它之后又跑了四晚，两位客人已经认识。演示存档里只有老板的台词是写好的，客人的话、日记和看法都由模型生成。每说一句自动存档，退出后可以接着当晚继续。
 
 店内物件均可点击，对应不同的记忆模块：
 
@@ -141,7 +141,7 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 | game.py | 一晚怎么过：说话、上菜、打烊、换一层记忆重答。终端版和网页版都用它 |
 | main.py | 终端版：读玩家输入、打印回复 |
 | server.py | 网页版的后台，只在自己电脑上开 |
-| web/ | 网页：`art.js` 画面，`app.js` 动作，`style.css` 样式，`demo_night5/` 演示存档 |
+| web/ | 网页：`art.js` 画面，`app.js` 动作，`style.css` 样式，`demo_night5/`、`demo_night9/` 演示存档 |
 | llm.py | 和 deepseek-flash 说话；`embed()` 用 OpenAI 算向量 |
 | prompt.py | 按固定顺序拼发给模型的消息 |
 | memory.py | 第 1 层：最近 10 条对话，挤出去的那一轮交给记录员 |
