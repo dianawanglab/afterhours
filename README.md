@@ -62,7 +62,7 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 | 3 | 检索：新近度、重要度、相关度三个分加起来，挑最该想起的 8 条 | 遗忘曲线、提取线索（retrieval cue） | `retrieval.py` |
 | 4 | 反思：打烊后写「我对老板的看法」，信任 4 档跟着变 | 熟悉、信任、自我暴露 | `reflect.py` |
 | 5 | （计划）设计好的遗忘 | | |
-| 6 | 多个 NPC，各有各的记忆：旁边的人听得见，小声说的听不见，没来的不知道（客人之间聊天还在做） | 心理理论（theory of mind） | `game.py`、`scene.py` |
+| 6 | 多个 NPC，各有各的记忆：旁边的人听得见，小声说的听不见，没来的不知道，没介绍过就叫不出名字。老板去后厨时，两人自己决定聊不聊、聊什么、什么时候停 | 心理理论（theory of mind） | `game.py`、`scene.py` |
 
 每次阿梅说话前，模型按固定顺序收到：人设 → 店里的情况 → 她对老板的看法（第 4 层）→ 她记得的事 → 最近几句（`prompt.py`）。
 
@@ -91,6 +91,7 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 | 客人 | 选择对话对象（阿梅、小白）；对话框里的「小声」只让选中的那位听见 |
 | 左上角四盏灯笼 | 信任等级（4 档）和每晚变化的原因 |
 | 墙上的木牌 | 今日菜单，点击上菜；红色「饮品」打开完整菜单 |
+| 门帘 / 「去后厨」 | 老板离开，看客人自己聊；聊完并排看两本日记 |
 | 日记本 | 本轮检索到的日记和三项得分；全部日记 |
 | 招财猫 | 反思结果：她对老板的看法，附所依据的日记 |
 | 四味调料 | 同一句话用第 1～4 层记忆分别回答（不写入日记） |
@@ -125,7 +126,7 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 | 只重判 | `python3 eval/exam.py --judge-only eval/results/文件夹` | 只改了判卷规则，不重考 |
 | 只考几层 | `python3 eval/exam.py --layers 3 --runs 3` | 只改了某一层 |
 | 全考 | `python3 eval/exam.py` | 第 1～4 层各 3 遍，最贵，改完一大块再考 |
-| 多位客人 | `python3 eval/company.py` | 改了旁听、小声说、谁来：连过三晚，16 题，代码判 |
+| 多位客人 | `python3 eval/company.py` | 改了旁听、小声说、谁来：连过三晚，21 题，代码判 |
 | 填人工判定 | `python3 eval/exam.py --apply eval/results/文件夹` | 不花钱 |
 
 **判卷**：每道题两个裁判（deepseek-flash 和 gpt-6-luna）都判，意见一样才算数。不一样的放进 `待你判.md`，在「你的判定：」后面写上结论，再运行 `--apply`，成绩单就换上人工判定。

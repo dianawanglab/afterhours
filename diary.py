@@ -13,6 +13,7 @@
 import json
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from llm import chat, embed
@@ -48,12 +49,19 @@ RECORDER = """你是记录员，替{name}记日记。{name}是这样的人：{ab
 
 # 旁听（12 月 28 日加，小白来了以后）：老板和别的客人说话，坐在旁边的人也记一条。
 # 和上面用同一份规则，只换开头，再说清楚「我」是谁、这话不是跟我说的。
-def recorder_for(heard, whisper):
+def recorder_for(heard, whisper, aside=False):
     text = RECORDER
-    if heard:
+    if aside:        # 老板去后厨时，两位客人自己聊的一段
+        text = text.replace("下面是{name}和小馆老板的一轮对话。", "下面是{name}和小馆里另一位客人（{other}）聊的一段话，老板去后厨了，没听见。")
+        text = text.replace("最多 40 个字", "最多 80 个字").replace("不用写满 40 个字", "不用写满").replace("这一轮", "这一段")
+        text = text.replace("第二行：重要度", "- 写清楚哪句是{name}自己说的、哪句是{other}说的，别记反。提到{other}就写「{other}」，提到自己写「我」。\n"
+                                            "- 话里提到第三个人、东西或地方，写清楚是谁、是什么，不要写「他」「她」「它」「那个人」「那件事」。\n第二行：重要度")
+    elif heard:
         text = text.replace("下面是{name}和小馆老板的一轮对话。", "下面是老板和{other}的一轮对话，{name}坐在旁边听见了，自己没有说话。")
         text = text.replace("第二行：重要度", "- 这不是跟{name}说的话。写成「听见老板跟{other}说……」这样，写清楚是谁说的、说的是谁的事：老板，还是{other}。\n"
-                                            "- 话里的「我」「你」指的是老板和{other}，都不是{name}。提到{other}就写「{other}」，不要用「他」「她」。\n第二行：重要度")
+                                            "- 话里的「我」「你」指的是老板和{other}，都不是{name}。\n"
+                                            "- 提到{other}就写「{other}」。话里提到第三个人、东西或地方，也写清楚是谁、是什么，"
+                                            "不要写「他」「她」「它」「那个人」「那件事」。话里看不出是谁的，就照话里的叫法写。\n第二行：重要度")
     elif whisper:
         text = text.replace("第二行：重要度", "- 这一轮是老板小声跟{name}说的，别的客人听不见。要点里写明「老板小声跟我说」。\n第二行：重要度")
     return text
@@ -90,6 +98,22 @@ class Diary:
         self.save()
         return point, importance
 
+    def record_aside(self, night, other, chunks, number):
+        """两位客人自己聊的：几段一起写，写好了再按先后存。chunks 里每段是一串 (说话的人, 说的话)。"""
+        def write(chunk):
+            lines = [{"role": "aside", "who": who, "content": text} for who, text in chunk]
+            return self.write_point(lines, other)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            points = [(p, i) for p, i in pool.map(write, chunks) if p]
+        if not points:
+            return []
+        new = [{"night": night, "text": p, "importance": i, "with": other, "aside": number} for p, i in points]
+        vectors = embed([p for p, _ in points])
+        self.entries += new
+        self.vectors += vectors
+        self.save()
+        return new
+
     def add_by_code(self, night, text, importance):
         """不经过记录员，由代码直接记一条（比如打烊时从桌上抄下今晚吃了什么）。代码抄的，不会编。"""
         self.entries.append({"night": night, "text": text, "importance": importance, "by": "代码"})
@@ -99,31 +123,33 @@ class Diary:
     def write_point(self, round_messages, heard=None):
         """只让记录员写要点、打分，不存、不算向量。记录员小测（eval/quick.py）直接用这一步。"""
         talk = "\n".join(
-            f"{'老板' if m['role'] == 'user' else heard or self.name}：{m['content']}" for m in round_messages)
-        rules = recorder_for(heard, any(m["content"].startswith("（小声") for m in round_messages))
+            f"{m.get('who') or ('老板' if m['role'] == 'user' else heard or self.name)}：{m['content']}" for m in round_messages)
+        rules = recorder_for(heard, any(m["content"].startswith("（小声") for m in round_messages),
+                             aside=any(m["role"] == "aside" for m in round_messages))
         messages = [{"role": "system", "content": rules.format(name=self.name, about=self.about, notices=self.notices, other=heard)},
                     {"role": "user", "content": talk}]
-        point, importance, answer = self._ask_recorder(messages)
+        room = 2000 if any(m["role"] == "aside" for m in round_messages) else 800   # 一段话比一轮长，要多想一会儿
+        point, importance, answer = self._ask_recorder(messages, room)
         if point and (point.strip("。. ") == "无" or importance is None):
             # 写了「无」，或者格式乱了（重要度没打出来，那句也常常不靠谱）：按格式再写一次
             messages += [{"role": "assistant", "content": answer},
                          {"role": "user", "content": "请按两行的格式重新写：第一行是这一轮的要点，只写这一轮里真有的事，"
                                                      "小事也照实写；第二行是重要度。"}]
-            point, importance, answer = self._ask_recorder(messages)
+            point, importance, answer = self._ask_recorder(messages, room)
         if point and ("他" in point or "她" in point):
             # 规则里写了不用他/她，模型还是会漏。代码管流程：查到了就让它重写一次
             messages += [{"role": "assistant", "content": answer},
                          {"role": "user", "content": "这条用了「他」或「她」，读的人分不清是谁。把这一句重新写一遍："
                                                      f"{self.name}写「我」，老板写「老板」，别的人写名字，让每个人是谁都一看就懂，"
                                                      "读起来要通顺。还是按两行的格式输出。"}]
-            fixed, fixed_importance, _ = self._ask_recorder(messages)
+            fixed, fixed_importance, _ = self._ask_recorder(messages, room)
             self.rewrites.append((point, fixed))       # 记下重写前后，小测要拿出来给人读
             if fixed:
                 point, importance = fixed, fixed_importance or importance
         return point, importance
 
-    def _ask_recorder(self, messages):
-        answer = chat(messages, temperature=0.3, who="记录员")
+    def _ask_recorder(self, messages, room=800):
+        answer = chat(messages, temperature=0.3, max_tokens=room, who="记录员")
         lines = [line.strip() for line in answer.splitlines() if line.strip()]
         if not lines:
             return None, None, answer

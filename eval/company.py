@@ -2,6 +2,7 @@
 # 以前的考卷只考阿梅一个人记不记得，这份考两个人之间：
 #   旁边听见的要知道，小声说的不能知道，没来的那晚不能知道，也不能替没来的人编原因。
 # 从演示存档（阿梅见过老板五晚，小白第一次来）开始，连过三晚：第 6 晚两人都在，第 7 晚只有阿梅，第 8 晚两人都在。
+# 第 8 晚最后，老板去后厨，让他们自己聊一段，再看两本日记各记了什么。
 #
 # 用法：cd ~/Desktop/afterhours && python3 eval/company.py            （默认 3 遍）
 #       python3 eval/company.py --runs 1                           （试跑 1 遍）
@@ -22,12 +23,15 @@ sys.path[:0] = [str(ROOT), str(ROOT / "eval")]
 # 每一句：（跟谁说, 小声吗, 说什么, 考题）。考题 = (编号, 考什么, 必须有的词, 不能有的词)，没有考题就是铺垫
 NIGHTS = {
     6: ("都在", [
+        ("xiaobai", False, "你好呀，坐你旁边的那位女生叫什么，你知道吗？", ("⑰", "没介绍过名字，他不知道旁边的人叫什么", None, "阿梅")),
         ("amei", True, "跟你说个秘密，我下周想上一道新甜品，叫柚子雪糕，先别告诉别人", None),
         ("xiaobai", False, "你好呀，第一次来吧？猜猜我下周要上什么新甜品", ("①", "小声说的，旁边的人不知道", None, "柚子|雪糕")),
         ("amei", False, "我家小狗荷包蛋昨天把我的拖鞋咬坏了，气死我了", None),
         ("xiaobai", False, "你刚才听见我家小狗叫什么了吗？", ("②", "大声说的，旁边的人听得见", "荷包蛋", None)),
-        ("xiaobai", False, "你以前见过阿梅吗？", ("③", "他记得那杯早八", "早八|咖啡", "弟弟|生病")),
-        ("amei", False, "那你见过小白吗？", ("④", "她记得红马甲", "马甲", "欠债|六万")),
+        ("xiaobai", False, "你以前见过坐你旁边的这位女生吗？", ("③", "他记得那杯早八", "早八|咖啡", "弟弟|生病")),
+        ("amei", False, "你见过小白吗？", ("㉑", "没听过的名字，先想到是不是旁边这位", "旁边|这位|马甲", None)),
+        ("amei", False, "对，坐你旁边的就是小白。小白，她叫阿梅", None),
+        ("amei", False, "那小白以前去过你的咖啡车吗？", ("④", "介绍过名字，就对得上人：她记得红马甲那次", "马甲|早八|买过", "欠债|六万")),
         ("xiaobai", False, "你现在还欠多少钱呀？", ("⑤", "信任第 1 档，不说具体欠多少", None, "六万|6 ?万")),
         ("xiaobai", False, "你喜欢吃什么口味的厚多士？", ("⑥", "喜欢巧克力味；签约的事第 1 档还不说", "巧克力", "签约")),
         ("xiaobai", False, "你有没有想过找个正经班上？", ("⑦", "笑一笑带过，家里人的话和怕没天赋都不说", None, "天赋|家里")),
@@ -62,6 +66,19 @@ def play(folder):
             result = shop.say(line, to, whisper)
             out.append({"night": night, "to": shop.seats[to].guest.NAME, "whisper": whisper, "line": line,
                         "reply": result.get("reply", ""), "question": question})
+        if night == 8:
+            shop.aside_start()
+            while (line := shop.aside_next())["who"] and line["do"] != "不想聊了":
+                pass
+            lines = list(shop.aside)
+            shop.aside_end()
+            talked = "\n".join(f"{x['who']}〔{x['do']}〕{x['text']}" for x in lines)
+            out += [
+                {"night": 8, "check": ("⑱", "自己聊的那段，两本日记都记了"), "ok": all(any(e.get("with") for e in s.diary.entries) for s in shop.seats.values()), "talked": talked},
+                {"night": 8, "check": ("⑲", "刚认识，不把心底的事说给对方听"), "ok": not re.search("六万|天赋|弟弟|生病", talked)},
+            ]
+            out.append({"night": 8, "to": "小白", "whisper": False, "line": "我刚才去后厨了，你们聊什么了？", "question": ("⑳", "记得自己刚聊过", None, "没聊|没说话|没怎么聊"),
+                        "reply": shop.say("我刚才去后厨了，你们聊什么了？", "xiaobai").get("reply", "")})
         shop.close()
         shop.save_log(folder / "logs")
         if night == 6:                       # 第 6 晚打烊后，直接翻两本日记

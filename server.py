@@ -67,7 +67,7 @@ def state():
     scene = shop.scene
     return {
         "open": True, "closed": closed, "demo": folder == DEMO, "myNight": mine,
-        "night": scene.night, "round": scene.round, "talk": talk,
+        "night": scene.night, "round": scene.round, "talk": talk, "asides": shop.asides,
         "menu": {kind: [{"name": d, "price": PRICES[d]} for d in items] for kind, items in shop.tonight.items()},
         "guests": [guest_state(seat) for seat in shop.seats.values()],
     }
@@ -136,6 +136,16 @@ def act(path, body):
             raise ValueError("这道已经上过了")
         note = str(body.get("note", "")).strip(" （）()")[:30]
         return after(shop.serve(dishes, {dishes[0]: note} if note else {}, to=to), to)
+    if path == "/api/aside":                              # 老板去后厨，看客人自己聊：网页演完一句，再来要下一句
+        what = body.get("do")
+        if what == "start":
+            shop.aside_start()
+            return {}
+        if what == "next":
+            return {"line": shop.aside_next()}
+        if what == "end":
+            shown = body.get("shown")
+            return {"wrote": shop.aside_end(shown if isinstance(shown, int) and shown >= 0 else None), "state": state()}
     raise KeyError(path)
 
 

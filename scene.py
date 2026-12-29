@@ -31,6 +31,7 @@ class Scene:
             data = {"night": 0, "visits": {}}
         self.night = data["night"]        # 新老板开张以来的第几晚
         self.visits = data["visits"]      # 比如 {"amei": [1, 2]}：阿梅第 1、2 晚来过
+        self.names = data.get("names", {})    # 谁知道谁的名字，比如 {"amei": ["xiaobai"]}
         # 今晚每位客人面前那块桌上有的菜，每人一块，互不相干。比如
         # {"amei": [{"菜": "水煮牛肉", "上桌": 2, "吃完": False}]}：第 2 轮上的桌，还没吃完
         table = data.get("table", {})
@@ -52,7 +53,7 @@ class Scene:
             return
         SAVE_FILE.parent.mkdir(parents=True, exist_ok=True)
         SAVE_FILE.write_text(json.dumps({"night": self.night, "visits": self.visits, "table": self.table,
-                                         "round": self.round},
+                                         "round": self.round, "names": self.names},
                                         ensure_ascii=False, indent=2), encoding="utf-8")
 
     def tick(self):
@@ -129,25 +130,43 @@ class Scene:
                      "只有老板说的价和菜单对不上，才照菜单说清是哪一样、多少钱，不要跟着改。")
         return "\n".join(lines)
 
-    def company_text(self, guest, everyone, whisper=False):
+    # ---- 名字：没听见过，就不知道（12 月 28 日团团提的）----
+    def label(self, guest, other):
+        """这位客人心里怎么称呼那一位：听见过名字才叫名字，不然就是「那位戴白耳机的男生」。"""
+        return other.NAME if other.KEY in self.names.get(guest.KEY, []) else other.CALLED
+
+    def hear_name(self, guest, other):
+        """听见那一位的名字了。第一次听见返回 True。"""
+        known = self.names.setdefault(guest.KEY, [])
+        if other.KEY in known:
+            return False
+        known.append(other.KEY)
+        self.save()
+        return True
+
+    def company_text(self, guest, everyone, mode="说话"):
         """店里还有谁（12 月 28 日加，小白来了以后）。只有一位客人、也没遇见过别人时，什么都不写。
-        只写代码知道的事实：谁在、谁没来、一起坐过几次、别人桌上有什么。别人聊过什么，靠她自己的日记。"""
+        只写代码知道的事实：谁在、谁没来、碰见过几次、别人桌上有什么。别人聊过什么，靠她自己的日记。
+        mode：说话（老板正常跟你说）、小声（旁边的人听不见）、后厨（老板不在，客人自己聊）。"""
         lines = []
         for other in everyone:
             if other.KEY == guest.KEY:
                 continue
+            who, here = self.label(guest, other), self.night in self.visits.get(other.KEY, [])
             together = [n for n in self.visits.get(guest.KEY, []) if n in self.visits.get(other.KEY, []) and n < self.night]
-            if self.night in self.visits.get(other.KEY, []):
-                lines.append(f"今晚{other.NAME}也在，就坐在你旁边。" + (f"你们以前在这家店碰见过 {len(together)} 次。" if together
-                                                              else f"你们在这家店是第一次碰见，刚知道{other.TA}叫{other.NAME}。"))
+            if here:
+                lines.append(f"今晚{who}也在，就坐在你旁边。" + (f"你们以前在这家店碰见过 {len(together)} 次。" if together else "你们在这家店是第一次碰见。"))
+                if who != other.NAME:
+                    lines.append(f"你不知道{other.TA}叫什么。老板要是提起一个你没听过的名字，多半说的就是旁边这位，先问一句「是旁边这位吗」，再照你知道的答。")
                 lines.append(guest.KNOWS.get(other.KEY, ""))
                 table = [d["菜"] + ("（吃完了）" if d["吃完"] else "") for d in self.table.get(other.KEY, [])]
-                lines.append(f"{other.NAME}面前的桌上：{'、'.join(table) or '还空着'}。那是{other.TA}的，你不能吃。")
-                lines.append(f"老板现在是小声跟你说话，{other.NAME}听不见。" if whisper
-                             else f"老板现在是在跟你说话，{other.NAME}听得见，但没有插嘴。老板小声跟你说过的事，别在这时候说出来。")
-                lines.append(f"{other.NAME}的事，你只知道上面写的、【你记得的事】里有的、和刚才在旁边听见的。别的不知道就说不知道。不要替{other.NAME}说话。")
+                lines.append(f"{who}面前的桌上：{'、'.join(table) or '还空着'}。那是{other.TA}的，你不能吃。")
+                lines.append({"小声": f"老板现在是小声跟你说话，{who}听不见。",
+                              "后厨": "老板去后厨忙了，听不见你们说话。",
+                              "说话": f"老板现在是在跟你说话，{who}听得见，但没有插嘴。老板小声跟你说过的事，别在这时候说出来。"}[mode])
+                lines.append(f"关于{other.TA}，你只知道上面写的、【你记得的事】里有的、和今晚听{other.TA}说过的。别的不知道就说不知道。不要替{other.TA}说话。")
             elif together:
-                lines.append(f"{other.NAME}今晚没来。你们在这家店碰见过 {len(together)} 次。你不知道今晚为什么没来，老板问起就说不知道，不要替{other.TA}编原因。")
+                lines.append(f"{who}今晚没来。你们在这家店碰见过 {len(together)} 次。你不知道今晚为什么没来，老板问起就说不知道，不要替{other.TA}编原因。")
         return "\n".join(x for x in lines if x)
 
     def meal_notes(self, guest):

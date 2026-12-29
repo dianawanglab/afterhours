@@ -4,6 +4,10 @@
 #   Seat  一位客人的座位：她自己的最近 10 条、日记本、对老板的看法。每人一份，互不相干
 # 多位客人（12 月 28 日加，小白来了以后）：老板点谁，谁回答；坐在旁边的人听得见，也记进自己的日记（旁听）；
 #   小声说的，旁边的人听不见，代码根本不把这句话给他，所以他不可能知道。
+#   老板去后厨（aside 那几个函数）：两位客人自己聊。一人一次轮流，每次由他自己选：说话、不说话、不想聊了。
+#   两个人分开问模型，各看各的人设和日记，所以谁也不会知道不该知道的事。
+import json
+import random
 import re
 import threading
 import time
@@ -41,6 +45,7 @@ def use_saves(folder):
     scene_file.SAVE_FILE = folder / "scene.json"
 
 
+ASIDE_MAX = 20      # 老板去后厨时，客人自己最多聊几轮：只是防止停不下来，什么时候停由他们定
 HEARD_KEEP = 3      # 旁听的话，最近几轮还记得原话；更早的写进日记本
 
 
@@ -65,6 +70,8 @@ class Shop:
         for seat in self.seats.values():
             if seat.diary and seat.diary.backfill():    # 旧日记没有重要度和向量的，先补上
                 self.tell("（给以前的日记补上了重要度和向量）")
+        self.asides = []          # 今晚老板去后厨时，客人自己聊的几段：[[{"who", "do", "text"}, …], …]
+        self.aside = None         # 正在聊的这一段
         self.tonight = pick_tonight(guests)
         self.scene.start_night(guests)                  # 场景记忆：第几晚 +1，记下谁来了
         self.header = f"第 {layer} 层 · 第 {self.scene.night} 晚"
@@ -125,20 +132,41 @@ class Shop:
     def _others(self, seat):
         return [s for s in self.seats.values() if s is not seat]
 
-    def _scene_text(self, seat, whisper=False):
+    def _call(self, seat, other):
+        """这位客人心里怎么称呼那一位：没听见过名字，就叫不出名字。"""
+        return self.scene.label(seat.guest, other.guest)
+
+    def _scene_text(self, seat, mode="说话"):
         """店里的情况；有别的客人时，后面再加一段「店里还有谁」。"""
-        company = self.scene.company_text(seat.guest, self.everyone, whisper)
+        company = self.scene.company_text(seat.guest, self.everyone, mode)
         if seat.heard:                              # 旁听的放在前面，不放在最后：离老板那句太近，她会先去接旁边人的话
             company += "\n\n你刚才在旁边听见的（不是跟你说的）：\n" + "\n".join(f"老板对{n}说：{a}\n{n}说：{b}" for n, a, b in seat.heard)
+        if self.asides and mode != "后厨":
+            company += ("\n\n今晚老板去后厨的时候，你们自己聊的（老板没听见。跟老板提不提都行）：\n"
+                        + self._aside_text(seat, self.asides[-1]))
         return self.scene.text_for(seat.guest, self.tonight) + (f"\n\n{company}" if company else "")
 
-    def _now(self, seat, whisper=False):
+    def _now(self, seat, whisper=False, said=""):
         """此刻：自己桌上有什么；旁边有别的客人时，再提醒一句这句话是跟谁说的。"""
-        names = "、".join(s.guest.NAME for s in self._others(seat))
+        names = "、".join(self._call(seat, s) for s in self._others(seat))
         # 今晚有小声说过的事：说大声话时，在最后提醒一次。放在前面她偶尔还是会说漏嘴（12-28 考卷第 ⑬ 题）
         secret = names and not whisper and any(m["content"].startswith("（小声") for m in seat.memory.messages)
-        hush = f"\n老板小声告诉你的事，{names}还不知道。这一句{names}听得见，所以那件事一个字都不要提，也不要暗示。" if secret else ""
-        return self.scene.table_now(seat.guest) + hush + (f"\n老板上面这句是跟你说的，只回答老板这一句。不要转头跟{names}说话，也不用接{names}刚才说的话。" if names else "")
+        hush = f"\n老板小声告诉你的事，这一句{names}听得见，所以那件事一个字都不要提，也不要暗示。" if secret else ""
+        # 老板提到一个她没听过的名字，而旁边正好坐着叫不出名字的人：提醒她先想到这位（12-28 考卷第 ㉑ 题）
+        new = "".join(f"\n老板说的「{s.guest.NAME}」，这个名字你没听过。{self._call(seat, s)}就坐在旁边，你不知道{s.guest.TA}叫什么，多半说的就是{s.guest.TA}："
+                      f"先问一句「是旁边这位吗」，再说你知道的。" for s in self._others(seat)
+                      if s.guest.NAME in said and self._call(seat, s) != s.guest.NAME)
+        return self.scene.table_now(seat.guest) + hush + new + (f"\n老板上面这句是跟你说的，只回答老板这一句。不要转头跟{names}说话，也不用接{names}刚才说的话。" if names else "")
+
+    def _hear_names(self, seat, text):
+        """这位客人听见了这句话：里面有旁边那位的名字，就从此知道那位叫什么，也记进日记。"""
+        for other in self._others(seat):
+            called = other.guest.CALLED
+            if other.guest.NAME in text and self.scene.hear_name(seat.guest, other.guest) and seat.diary:
+                try:
+                    seat.diary.add_by_code(self.scene.night, f"知道了{called}叫{other.guest.NAME}。", importance=3)
+                except Exception as error:          # 断网：名字已经记在场景记忆里，日记少一条没关系
+                    self.tell(f"（名字这条没写进日记：{error}）")
 
     def _write_heard(self, seat):
         """把旁听的、最早的那一轮写进他自己的日记本。"""
@@ -151,6 +179,7 @@ class Shop:
 
     def _talk(self, seat, player, whisper=False):
         guest, scene, memory = seat.guest, self.scene, seat.memory
+        self.aside_end()                            # 老板开口了，就是已经从后厨回来了
         whisper = whisper and bool(self._others(seat))      # 店里只有一位客人，就没有小声可言
         said = player                               # 老板的原话：检索和网页用它，不带前面的说明
         if whisper:
@@ -171,8 +200,8 @@ class Shop:
             t.start()
         try:
             remembered, picked = self._remember(seat, said, self.layer)
-            messages = build_messages(guest, memory, self._scene_text(seat, whisper), remembered,
-                                      now=self._now(seat, whisper),
+            messages = build_messages(guest, memory, self._scene_text(seat, "小声" if whisper else "说话"), remembered,
+                                      now=self._now(seat, whisper, said),
                                       impression=seat.impression.as_text() if seat.impression else None)
             reply = chat(messages)
         except Exception as error:
@@ -195,9 +224,11 @@ class Shop:
         memory.add("assistant", reply)
         seat.ordered.update(dishes_in(reply, self.tonight))
         seat.last = {"player": player, "before": before, "reply": reply}
+        self._hear_names(seat, f"{player} {reply}")
         if not whisper:                             # 旁边的人也听见了；小声说的不给他
             for s in self._others(seat):
-                s.heard.append((guest.NAME, player, reply))
+                self._hear_names(s, f"{player} {reply}")
+                s.heard.append((self._call(s, seat), player, reply))
         scores = [{"night": s["entry"]["night"], "text": s["entry"]["text"],
                    **{k: round(s[k], 2) for k in ("total", "recency", "importance", "relevance")}} for s in picked]
         self.trace.event("一句", night=scene.night, guest=guest.KEY, player=player, reply=reply,
@@ -205,8 +236,126 @@ class Shop:
         self.tell(f"\n{guest.NAME}：{reply}")
         to_whom = f"（对{guest.NAME}）" if len(self.seats) > 1 else ""
         self.transcript += [f"**老板**{to_whom}：{player}", "", f"**{guest.NAME}**：{reply}", ""]
-        return {"kind": "回话", "player": said, "reply": reply, "picked": scores, "whisper": whisper,
-                "heardBy": [] if whisper else [s.guest.NAME for s in self._others(seat)]}
+        return {"kind": "回话", "player": said, "reply": reply, "picked": scores, "whisper": whisper}
+
+    # ---- 老板去后厨：两位客人自己聊 ----
+    def _aside_text(self, seat, lines):
+        """这一段聊天，从这位客人的眼里看：自己是「你」，对方叫不出名字就是「那位……」。"""
+        out = []
+        for line in lines:
+            who = "你" if line["who"] == seat.guest.KEY else self._call(seat, self.seats[line["who"]])
+            out.append(f"{who}：{line['text']}" if line["do"] == "说话" else f"（{who}没说话，{line['text'] or '安静坐着'}）")
+        return "\n".join(out)
+
+    def aside_start(self):
+        if len(self.seats) < 2:
+            raise ValueError("今晚店里只有一位客人，没有人陪着聊天")
+        self.aside_end()
+        self.aside = []
+        order = list(self.seats)
+        random.shuffle(order)                       # 谁先开口不固定
+        self._turns = order
+
+    def aside_next(self):
+        """轮到下一位。返回他这一次做了什么：{"who", "do": 说话/不说话/不想聊了/停了, "text"}。"""
+        if self.aside is None:
+            raise ValueError("老板已经回来了")
+        quiet = 0
+        for line in reversed(self.aside):
+            if line["do"] == "说话":
+                break
+            quiet += 1
+        if len(self.aside) >= ASIDE_MAX or quiet >= 3:      # 到上限了，或者好一会儿没人说话
+            return {"who": None, "do": "停了", "text": ""}
+        self._hear_aside(self.aside)
+        seat = self.seats[self._turns[len(self.aside) % len(self._turns)]]
+        line = self._ask_aside(seat)
+        self.aside.append(line)
+        return line
+
+    def _hear_aside(self, lines):
+        """聊天里提到的名字。只算真的演出来的：网页会提前要下一句，老板一回来，那句就不算了。"""
+        for text in (x["text"] for x in lines if x["do"] != "不说话"):
+            for s in self.seats.values():
+                self._hear_names(s, text)
+
+    def _ask_aside(self, seat):
+        guest, other = seat.guest, self._others(seat)[0]
+        who, ta, said = self._call(seat, other), other.guest.TA, [x for x in self.aside if x["do"] == "说话"]
+        cue = said[-1]["text"] if said else f"和{who}坐在一起"
+        remembered, _ = self._remember(seat, cue, self.layer)
+        system = build_messages(guest, RecentMemory(), self._scene_text(seat, "后厨"), remembered,
+                                impression=seat.impression.as_text() if seat.impression else None)[0]["content"]
+        talked = "\n".join(f"{'老板' if m['role'] == 'user' else '你'}：{m['content']}" for m in seat.memory.as_list())
+        met = len([n for n in self.scene.visits.get(guest.KEY, []) if n in self.scene.visits.get(other.guest.KEY, []) and n < self.scene.night])
+        pace = (f"你们{'以前碰见过 ' + str(met) + ' 次' if met else '是第一次坐在一起'}，这会儿已经说了 {len(said)} 句。"
+                "两个客人搭话，说几句就各吃各的，很平常，谁也不会觉得不礼貌。"
+                f"{ta}的话接完了、你又没有别的真想说的，就选「不说话」或「不想聊了」。不用每句最后都带一个问题。")
+        ask = (f"{'【今晚你和老板最近说的】' + chr(10) + talked + chr(10) * 2 if talked else ''}{self.scene.table_now(guest).split('你把桌上哪样吃完')[0]}\n"
+               f"【现在】\n老板去后厨了，听不见。柜台边只有你和{who}。\n"
+               f"{'刚才：' + chr(10) + self._aside_text(seat, self.aside) if self.aside else '还没有人开口。'}\n\n"
+               f"""你现在想做什么？三样里选一样，按你的性格和你们熟到什么程度来定：
+- 说话：真有想说的、想问的，或者想接{ta}的话。一两句就够，像坐在一起的两个客人随口聊。
+- 不说话：低头吃东西、看手机，歇一会儿。
+- 不想聊了：话说完了，或者接不下去了，就到这儿。
+
+{pace}
+
+注意：
+- 你们熟不熟，看碰见过几次、以前聊过什么。你对老板的信任只管老板，对{who}没有那么信任：你心里的事，不说。
+- 老板小声告诉过你的事，是只跟你说的，要不要说出去你自己掂量。要是和{who}有关的惊喜，别说破。
+- 【你记得的事】里你们以前已经聊过的，不从头再聊一遍，要提就接着往下说。
+- 不重复已经说过的话，不客套来客套去，不硬找话。话题说完了，换一个真想聊的，或者停下。
+- 不要编你们没有一起经历过的事。
+只回一段 JSON：{{"选": "说话" 或 "不说话" 或 "不想聊了", "内容": "说话就写你说的话；不说话就写你手上在做什么，十个字以内；不想聊了，可以写一句收尾的话，也可以留空"}}""")
+        answer = chat([{"role": "system", "content": system}, {"role": "user", "content": ask}], who=guest.NAME)
+        found = re.search(r"\{.*\}", answer or "", re.S)
+        try:
+            data = json.loads(found.group())
+            do, text = data["选"], str(data.get("内容") or "").strip()
+        except (AttributeError, KeyError, TypeError, json.JSONDecodeError):
+            do, text = "不说话", ""                 # 没按格式写：当成没说话，不替他编
+        if do not in ("说话", "不说话", "不想聊了") or (do == "说话" and not text):
+            do = "不说话"
+        text = FINISH_TAG.sub("", text).strip()
+        if do == "不说话":
+            text = text.strip("（）()。 ")
+        self.trace.event("客人聊天", night=self.scene.night, guest=guest.KEY, do=do, text=text, prompt=system + "\n\n" + ask)
+        return {"who": guest.KEY, "do": do, "text": text}
+
+    def aside_end(self, shown=None):
+        """老板回来了。shown：网页真的演出来了几句，后面还没演的不算数（老板打断了）。两个人各自记进日记，返回各记了什么。"""
+        lines, self.aside = self.aside, None
+        if lines is None:
+            return None
+        lines = lines[:shown] if shown is not None else lines
+        spoken = [x for x in lines if x["text"] and x["do"] != "不说话"]
+        if not spoken:
+            return None
+        self._hear_aside(lines)
+        self.asides.append(lines)
+        number = len(self.asides)
+        chunks = [spoken[i:i + 4] for i in range(0, len(spoken), 4)]
+        if len(chunks) > 1 and len(chunks[-1]) == 1:        # 最后只剩一句，并到前一段
+            tail = chunks.pop()
+            chunks[-1] += tail
+
+        def write(seat):
+            other = self._call(seat, self._others(seat)[0])
+            told = [[(guest_name if x["who"] == seat.guest.KEY else other, x["text"]) for x in chunk]
+                    for guest_name in [seat.guest.NAME] for chunk in chunks]
+            try:
+                return seat.diary.record_aside(self.scene.night, other, told, number) if seat.diary else []
+            except Exception as error:
+                self.tell(f"（聊天没写进{seat.guest.NAME}的日记：{error}）")
+                return []
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            written = dict(zip(self.seats, pool.map(write, self.seats.values())))
+        self.transcript += ["> 〔老板去了后厨，两位客人自己聊〕", ""]
+        for x in lines:
+            name = self.seats[x["who"]].guest.NAME
+            self.transcript += [f"**{name}**：{x['text']}" if x["do"] != "不说话" else f"> （{name}：{x['text'] or '没说话'}）", ""]
+        return {"number": number, "diaries": written}
 
     show = False      # --show：每句都打印检索挑了哪几条
 
@@ -267,6 +416,7 @@ class Shop:
     # ---- 打烊 ----
     def close(self, step=lambda kind, data: None):
         """打烊：写完日记、反思。step 每做完一件就叫一次，网页用它一页一页地演。"""
+        self.aside_end()
         one_at_a_time = threading.Lock()
 
         def close_seat(seat):

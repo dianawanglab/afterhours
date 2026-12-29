@@ -119,10 +119,13 @@ class Impression:
                 + ("\n".join(f"- {item['一句']}" for item in self.now["看法"]) if self.now else "（还没有，今晚之前没想过。）")
                 + "\n\n【以前的几条日记（只能当根据，不是今晚的事）】\n"
                 + ("\n".join(f"{i}：第 {e['night']} 晚，{e['text']}" for i, e in past.items()) if past else "（没有）")
-                + "\n\n【今晚的日记】\n" + "\n".join(f"{i}：{'（旁听）' if e.get('heard') else ''}{e['text']}" for i, e in tonight.items()))
+                + "\n\n【今晚的日记】\n" + "\n".join(f"{i}：{'（旁听）' if e.get('heard') else '（老板不在场）' if e.get('with') else ''}{e['text']}" for i, e in tonight.items()))
         if any(e.get("heard") for e in tonight.values()):
             user += ("\n\n标着（旁听）的，是老板和别的客人说话，你坐在旁边听见的，不是对你做的。"
                      "可以从里面看出老板是个什么样的人，写进看法；但老板对别人的好，不算老板对你「回应得好」。")
+        if any(e.get("with") for e in tonight.values()):
+            user += ("\n\n标着（老板不在场）的，是老板去后厨时你和别的客人聊的。里面说到老板的，可以当根据；"
+                     "别的客人对你说的、做的，都不算老板做的事。")
         known = set(tonight) | set(past)
         old_lines = {item["一句"] for item in self.now["看法"]} if self.now else set()
         system = REFLECTOR.format(name=self.guest.NAME, about=self.guest.ABOUT, lines=self.guest.LINES,
@@ -162,7 +165,7 @@ class Impression:
             if basis and all(b in known for b in basis) and any(b in tonight for b in basis) \
                     and (deed.get("类别") == "越界"
                          or (deed.get("类别") == "回应得好"
-                             and any(b in tonight and not entries[b].get("heard") for b in basis)      # 老板对别人的好，不算对我的好
+                             and any(b in tonight and not entries[b].get("heard") and not entries[b].get("with") for b in basis)      # 老板对别人的好，不算对我的好
                              and str(deed.get("对上哪一条", "")).strip() in valued
                              and (str(deed.get("对上哪一条", "")).strip() not in from_past or any(b in past for b in basis)))):
                 checked.append({"事": deed.get("事", ""), "类别": deed["类别"], "根据": basis,

@@ -17,7 +17,7 @@
   </div>
   <div id="thoughts" aria-hidden="true"></div>
   <section id="talk" hidden>
-    <div class="say"><b id="name"></b><small id="ears"></small><p id="you"></p><p id="line" aria-live="polite"></p><button id="back" type="button">回看</button></div>
+    <div class="say"><b id="name"></b><p id="you"></p><p id="line" aria-live="polite"></p><button id="back" type="button">回看</button></div>
     <form id="form">
       <button id="up" type="button" hidden></button>
       <input id="text" autocomplete="off" maxlength="300" aria-label="跟客人说点什么" placeholder="说点什么……">
@@ -25,7 +25,8 @@
       <button id="send">说</button>
     </form>
   </section>
-  <div id="corner" hidden><button id="tune" type="button">调一调</button><button id="exit" type="button">回到门口</button></div>
+  <section id="away" hidden><p id="far" role="status"></p><button class="btn" id="backin" type="button">回到柜台</button><button class="btn quiet" id="both" type="button" hidden>翻开两本日记</button></section>
+  <div id="corner" hidden><button id="kitchen" type="button" hidden>去后厨</button><button id="tune" type="button">调一调</button><button id="exit" type="button">回到门口</button></div>
   <aside id="tuner" aria-label="调一调" hidden></aside>
   <div id="panel" hidden></div>
   <section id="title">
