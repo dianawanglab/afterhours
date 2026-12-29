@@ -128,7 +128,7 @@ class Diary:
                              aside=any(m["role"] == "aside" for m in round_messages))
         messages = [{"role": "system", "content": rules.format(name=self.name, about=self.about, notices=self.notices, other=heard)},
                     {"role": "user", "content": talk}]
-        room = 2000 if any(m["role"] == "aside" for m in round_messages) else 800   # 一段话比一轮长，要多想一会儿
+        room = 2000      # 记录员动笔前会先想一想，想的也算字数。以前一轮只给 800，偶尔想完就没字数写了，这一轮就没记上（12 月 28 日改）
         point, importance, answer = self._ask_recorder(messages, room)
         if point and (point.strip("。. ") == "无" or importance is None):
             # 写了「无」，或者格式乱了（重要度没打出来，那句也常常不靠谱）：按格式再写一次
@@ -148,7 +148,7 @@ class Diary:
                 point, importance = fixed, fixed_importance or importance
         return point, importance
 
-    def _ask_recorder(self, messages, room=800):
+    def _ask_recorder(self, messages, room=2000):
         answer = chat(messages, temperature=0.3, max_tokens=room, who="记录员")
         lines = [line.strip() for line in answer.splitlines() if line.strip()]
         if not lines:

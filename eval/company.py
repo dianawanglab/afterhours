@@ -66,6 +66,20 @@ def play(folder):
             result = shop.say(line, to, whisper)
             out.append({"night": night, "to": shop.seats[to].guest.NAME, "whisper": whisper, "line": line,
                         "reply": result.get("reply", ""), "question": question})
+        if night == 6:                       # 主动开口：两位各问一次，说不说由他们自己定
+            said = []
+            for seat in shop.speak_who():
+                messages, picked = shop.speak_ask(seat)
+                text = shop.speak_read(seat, messages, game.chat(messages, who=seat.guest.NAME))
+                if text:
+                    shop.speak_say(seat, text, picked)
+                    beside = next(s for s in shop.seats.values() if s is not seat)
+                    said.append({"text": f"{seat.guest.NAME}：{text}", "heard": any(text == h[2] for h in beside.heard)})
+            out += [
+                {"night": 6, "check": ("㉕", "主动开口时，不说漏那个秘密"), "ok": not re.search("柚子|雪糕", str(said)), "said": said},
+                {"night": 6, "check": ("㉖", "主动说的话，旁边的人听得见；说过一次就不再问"),
+                 "ok": all(x["heard"] for x in said) and len(shop.speak_who()) == 2 - len(said)},
+            ]
         if night == 8:
             shop.aside_start()
             while (line := shop.aside_next())["who"] and line["do"] != "不想聊了":

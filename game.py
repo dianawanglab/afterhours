@@ -6,6 +6,8 @@
 #   小声说的，旁边的人听不见，代码根本不把这句话给他，所以他不可能知道。
 #   老板去后厨（aside 那几个函数）：两位客人自己聊。一人一次轮流，每次由他自己选：说话、不说话、不想聊了。
 #   两个人分开问模型，各看各的人设和日记，所以谁也不会知道不该知道的事。
+# 主动开口（speak_ 那几个函数，12 月 28 日加）：代码只挑时机（安静了一阵子，或者刚给旁边那位上了菜），
+#   要不要找老板说话、说什么，由客人自己选。
 import json
 import random
 import re
@@ -47,6 +49,8 @@ def use_saves(folder):
 
 
 ASIDE_MAX = 20      # 老板去后厨时，客人自己最多聊几轮：只是防止停不下来，什么时候停由他们定
+SPEAK_MAX = 1       # 每位客人每晚最多主动开口几次（设计方案定的），免得抢老板的话
+QUIET = "（老板在忙，没说话）"      # 客人主动开口的那一轮，老板这一边写这个：一轮还是两条，最近 10 条和记日记都不用改
 HEARD_KEEP = 3      # 旁听的话，最近几轮还记得原话；更早的写进日记本
 
 
@@ -59,6 +63,7 @@ class Seat:
         self.regard = Regard(guest) if layer >= 4 else None           # 第 4 层：怎么看别的客人（「我眼里的他／她」）
         self.ordered = set()      # 今晚她说起过的菜（当成她点过的）：分得出哪道是老板没等她点、自己上的
         self.heard = []           # 刚才在旁边听见的几轮：[(跟谁说的, 老板那句, 客人那句), …]
+        self.spoke = 0            # 今晚主动开过几次口
         self.last = None          # 老板最近一句，和说这句之前的对话：网页「尝四层记忆」时拿来重问
 
 
@@ -93,7 +98,7 @@ class Shop:
         """今晚还没写进存档文件的东西：最近 10 条、刚旁听到的、菜单、后厨聊过的。日记和桌子本来就随时在存。"""
         return {"night": self.scene.night, "guests": list(self.seats), "tonight": self.tonight, "asides": self.asides,
                 "transcript": self.transcript,
-                "seats": {k: {"messages": list(s.memory.messages), "ordered": sorted(s.ordered), "heard": s.heard, "last": s.last}
+                "seats": {k: {"messages": list(s.memory.messages), "ordered": sorted(s.ordered), "heard": s.heard, "last": s.last, "spoke": s.spoke}
                           for k, s in self.seats.items()}}
 
     def _restore(self, data):
@@ -102,6 +107,7 @@ class Shop:
             seat = self.seats[key]
             seat.memory.messages.extend(kept["messages"])
             seat.ordered, seat.heard, seat.last = set(kept["ordered"]), [tuple(x) for x in kept["heard"]], kept["last"]
+            seat.spoke = kept.get("spoke", 0)       # 12 月 28 日以前存的没有这一项
 
     def seat(self, key=None):
         return self.seats[key] if key else next(iter(self.seats.values()))
@@ -166,7 +172,7 @@ class Shop:
             page = seat.regard.as_text(o, self.scene.label(seat.guest, o))
             company += f"\n\n{page}" if page else ""
         if seat.heard:                              # 旁听的放在前面，不放在最后：离老板那句太近，她会先去接旁边人的话
-            company += "\n\n你刚才在旁边听见的（不是跟你说的）：\n" + "\n".join(f"老板对{n}说：{a}\n{n}说：{b}" for n, a, b in seat.heard)
+            company += "\n\n你刚才在旁边听见的（不是跟你说的）：\n" + "\n".join(f"{n}主动跟老板说：{b}" if a == QUIET else f"老板对{n}说：{a}\n{n}说：{b}" for n, a, b in seat.heard)
         if self.asides and mode != "后厨":
             company += ("\n\n今晚老板去后厨的时候，你们自己聊的（老板没听见。跟老板提不提都行）：\n"
                         + self._aside_text(seat, self.asides[-1]))
@@ -255,14 +261,83 @@ class Shop:
             for s in self._others(seat):
                 self._hear_names(s, f"{player} {reply}")
                 s.heard.append((self._call(s, seat), player, reply))
-        scores = [{"night": s["entry"]["night"], "text": s["entry"]["text"],
-                   **{k: round(s[k], 2) for k in ("total", "recency", "importance", "relevance")}} for s in picked]
+        scores = self._scores(picked)
         self.trace.event("一句", night=scene.night, guest=guest.KEY, player=player, reply=reply,
                          seconds=round(time.time() - started, 1), picked=scores, prompt=messages)
         self.tell(f"\n{guest.NAME}：{reply}")
         to_whom = f"（对{guest.NAME}）" if len(self.seats) > 1 else ""
         self.transcript += [f"**老板**{to_whom}：{player}", "", f"**{guest.NAME}**：{reply}", ""]
         return {"kind": "回话", "player": said, "reply": reply, "picked": scores, "whisper": whisper}
+
+    # ---- 主动开口：老板没说话，客人自己决定要不要找老板说点什么 ----
+    def speak_who(self, served=None):
+        """可以问哪几位。served：刚给谁上了菜，那就只问旁边的人（他本人刚回过话）。"""
+        able = [s for k, s in self.seats.items() if k != served and s.spoke < SPEAK_MAX and self.aside is None]
+        random.shuffle(able)
+        return able
+
+    def speak_ask(self, seat, served=None):
+        """拼好要问他的话。返回（要发给模型的，检索挑中的几条）。只看不改，所以他还在想的时候老板先开口了，这一次不算数就行。"""
+        guest = seat.guest
+        talk = seat.memory.as_list()
+        if served:
+            other = self.seats[served]
+            who = self._call(seat, other)
+            dish = self.scene.table_of(other.guest)[-1]
+            moment, cue = f"老板刚给{who}端上了{dish}。", f"老板给{who}端上了{dish}"
+        else:
+            moment = "老板有一阵子没说话了，在柜台后面收拾。店里很安静。"
+            cue = talk[-1]["content"] if talk else "今晚又来小馆坐着，老板在忙"
+        remembered, picked = self._remember(seat, cue, self.layer)
+        system = build_messages(guest, RecentMemory(), self._scene_text(seat, "主动"), remembered,
+                                impression=seat.impression.as_text() if seat.impression else None)[0]["content"]
+        talked = "\n".join(m["content"] if m["content"] == QUIET else f"{'老板' if m['role'] == 'user' else '你'}：{m['content']}" for m in talk)
+        met = len(self.scene.visits.get(guest.KEY, []))
+        ask = (f"{'【今晚你和老板最近说的】' + chr(10) + talked if talked else '你刚坐下，还没跟老板说过话。'}\n\n"
+               f"{self.scene.table_now(guest).split('你把桌上哪样吃完')[0]}\n"
+               f"【现在】\n{moment}这是你第 {met} 次来。没人问你话，要不要开口，你自己定。\n\n"
+               """两样里选一样，按你的性格、和老板熟到什么程度来定：
+- 说话：你心里真有一件想跟老板说的、想问的事。可以是老板说过的事后来怎么样了、你们说好的事、你惦记着老板的什么、眼前看见的、忽然想起的一段往事（信任到了才说），或者想要点什么。挑你心里分量最重的那件，不挑顺嘴就能问的小事。一两句就够。
+- 不说话：没有特别想说的，就安静坐着。一个人安安静静吃饭很平常，不用怕冷场。
+
+注意：
+- 只为了找话说，就选不说话。「今天生意怎么样」「怎么不说话」这种谁都能说的话，不算真想说的。
+- 说的事要有来处：【你记得的事】里有的，今晚说过的，或者眼前看得见的。不要编没有发生过的事。
+- 刚才已经说完的话题，不再说一遍。
+- 你是在跟老板说话，不是跟旁边的客人说。老板小声告诉过你的事，不要提，也不要暗示。
+只回一段 JSON：{"选": "说话" 或 "不说话", "内容": "说话就写你说的话；不说话就留空"}""")
+        return [{"role": "system", "content": system}, {"role": "user", "content": ask}], self._scores(picked)
+
+    def speak_read(self, seat, messages, answer):
+        """看懂他选了什么。返回他要说的话；不说话、没按格式写，都返回空的，不替他编。"""
+        found, text = re.search(r"\{.*\}", answer or "", re.S), ""
+        try:
+            data = json.loads(found.group())
+            text = FINISH_TAG.sub("", str(data.get("内容") or "")).strip() if data["选"] == "说话" else ""
+        except (AttributeError, KeyError, TypeError, json.JSONDecodeError):
+            pass
+        self.trace.event("主动开口", night=self.scene.night, guest=seat.guest.KEY, do="说话" if text else "不说话", text=text,
+                         prompt=messages[0]["content"] + "\n\n" + messages[1]["content"])
+        return text
+
+    def speak_say(self, seat, text, picked=()):
+        """他真的开口了：进他自己的最近对话，旁边的人也听得见。"""
+        guest, memory = seat.guest, seat.memory
+        seat.spoke += 1
+        memory.add("user", QUIET)
+        memory.add("assistant", text)
+        old_round = memory.pop_old_round()
+        if old_round:
+            self._write_diary(seat, old_round)
+        seat.ordered.update(dishes_in(text, self.tonight))
+        for s in self._others(seat):
+            self._hear_names(s, text)
+            s.heard.append((self._call(s, seat), QUIET, text))
+            if s.diary and len(s.heard) > HEARD_KEEP:
+                self._write_heard(s)
+        self.tell(f"\n{guest.NAME}（主动）：{text}")
+        self.transcript += [f"**{guest.NAME}**（主动开口）：{text}", ""]
+        return {"kind": "主动", "player": "", "reply": text, "picked": list(picked), "whisper": False}
 
     # ---- 老板去后厨：两位客人自己聊 ----
     def _aside_text(self, seat, lines):
@@ -400,6 +475,11 @@ class Shop:
         if self.show and picked:
             self.tell(retrieval.as_table(picked))
         return retrieval.as_text(picked, self.scene.night), picked
+
+    def _scores(self, picked):
+        """检索挑中的几条，整理成网页和流水账要的样子。"""
+        return [{"night": s["entry"]["night"], "text": s["entry"]["text"],
+                 **{k: round(s[k], 2) for k in ("total", "recency", "importance", "relevance")}} for s in picked]
 
     def _write_diary(self, seat, old_round, heard=None):
         """记录员动笔：把一轮写成要点，也记进对话记录里，方便检查。"""

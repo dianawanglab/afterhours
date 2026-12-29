@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import game
+from llm import chat
 from menu import PRICES, who_comes
 from npcs import amei, xiaobai
 from scene import Scene
@@ -33,6 +34,7 @@ shop = None                          # 正在营业的这一晚
 closed = False                       # 这一晚打烊了没有
 which = "mine"                       # 现在用的是哪份存档
 talk = []                            # 今晚说过的话，刷新网页也不会丢
+moves = 0                            # 老板做过几次动作：客人想好要开口时，数变了，就是老板先开口了，那句作废
 lock = threading.Lock()              # 一次只做一件事，免得连点两下把日记写乱
 
 
@@ -130,7 +132,7 @@ def guest_state(seat):
 
 def after(result, to):
     """一句说完：能留下的记进 talk，连同最新的画面一起交给网页。"""
-    if result["kind"] == "回话":
+    if result["kind"] in ("回话", "主动"):
         talk.append({"to": to, **{k: result[k] for k in ("player", "reply", "picked", "whisper")}})
     keep()                               # 先存再画，主界面上的句数才是最新的
     return {"result": result, "state": state()}
@@ -181,6 +183,29 @@ def act(path, body):
     raise KeyError(path)
 
 
+def speak_up(served=None):
+    """客人要不要主动开口。模型在想的时候不锁门：老板随时可以先说话，说了，这一次就不算。返回谁说了什么，没人说就是 None。"""
+    with lock:
+        if not shop or closed:
+            return {"who": None}
+        mark, here = moves, shop
+        able = here.speak_who(served if served in here.seats else None)
+    for seat in able:                    # 一位一位地问，有人开口就停
+        with lock:
+            if moves != mark or closed or shop is not here:
+                return {"who": None}
+            messages, picked = here.speak_ask(seat, served if served in here.seats else None)
+        answer = chat(messages, who=seat.guest.NAME)
+        with lock:
+            if moves != mark or closed or shop is not here:
+                return {"who": None}
+            text = here.speak_read(seat, messages, answer)
+            if text:
+                result = here.speak_say(seat, text, picked)
+                return {"who": seat.guest.KEY, **after(result, seat.guest.KEY)}
+    return {"who": None}
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -216,12 +241,17 @@ class Handler(BaseHTTPRequestHandler):
         self.send(file.read_bytes(), kind=TYPES[file.suffix])
 
     def do_POST(self):
+        global moves
         if not self.local() or "application/json" not in self.headers.get("Content-Type", ""):
             return self.send({"error": "只能从小馆的网页来"}, 403)
         try:
             body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 20000)) or b"{}")
             if self.path == "/api/close":
+                moves += 1
                 return self.close_shop()
+            if self.path == "/api/speakup":
+                return self.send(speak_up(body.get("served")))
+            moves += self.path != "/api/taste"          # 先记一笔再排队：客人正想开口的，就让给老板
             with lock:
                 answer = act(self.path, body)
                 if shop and not closed:
