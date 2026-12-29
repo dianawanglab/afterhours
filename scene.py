@@ -144,21 +144,27 @@ class Scene:
         self.save()
         return True
 
-    def company_text(self, guest, everyone, mode="说话"):
+    def together(self, guest, other):
+        """这两位客人哪几晚都在店里（算上今晚）。"""
+        return [n for n in self.visits.get(guest.KEY, []) if n in self.visits.get(other.KEY, [])]
+
+    def company_text(self, guest, everyone, mode="说话", chatted=()):
         """店里还有谁（12 月 28 日加，小白来了以后）。只有一位客人、也没遇见过别人时，什么都不写。
         只写代码知道的事实：谁在、谁没来、碰见过几次、别人桌上有什么。别人聊过什么，靠她自己的日记。
-        mode：说话（老板正常跟你说）、小声（旁边的人听不见）、后厨（老板不在，客人自己聊）。"""
+        mode：说话（老板正常跟你说）、小声（旁边的人听不见）、后厨（老板不在，客人自己聊）。
+        chatted：已经和哪几位自己聊过天（聊过了，那杯咖啡就不用再从头提）。"""
         lines = []
         for other in everyone:
             if other.KEY == guest.KEY:
                 continue
             who, here = self.label(guest, other), self.night in self.visits.get(other.KEY, [])
-            together = [n for n in self.visits.get(guest.KEY, []) if n in self.visits.get(other.KEY, []) and n < self.night]
+            together = [n for n in self.together(guest, other) if n < self.night]
             if here:
                 lines.append(f"今晚{who}也在，就坐在你旁边。" + (f"你们以前在这家店碰见过 {len(together)} 次。" if together else "你们在这家店是第一次碰见。"))
                 if who != other.NAME:
                     lines.append(f"你不知道{other.TA}叫什么。老板要是提起一个你没听过的名字，多半说的就是旁边这位，先问一句「是旁边这位吗」，再照你知道的答。")
-                lines.append(guest.KNOWS.get(other.KEY, ""))
+                knows = guest.KNOWS.get(other.KEY, "")
+                lines.append(knows.replace("除了这件事，你们不熟。", "这件事你们早就聊过了，不用再从头提。") if other.KEY in chatted else knows)
                 table = [d["菜"] + ("（吃完了）" if d["吃完"] else "") for d in self.table.get(other.KEY, [])]
                 lines.append(f"{who}面前的桌上：{'、'.join(table) or '还空着'}。那是{other.TA}的，你不能吃。")
                 lines.append({"小声": f"老板现在是小声跟你说话，{who}听不见。",

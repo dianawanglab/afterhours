@@ -24,6 +24,7 @@ from memory import RecentMemory
 from menu import dishes_in, menu_text, note_for, pick_tonight
 from prompt import build_messages
 from reflect import Impression
+from regard import Regard
 from scene import FINISH_TAG, Scene
 from tracing import Trace
 
@@ -55,6 +56,7 @@ class Seat:
         self.memory = RecentMemory(max_messages=10, keep_overflow=(layer >= 2))
         self.diary = Diary(guest) if layer >= 2 else None
         self.impression = Impression(guest) if layer >= 4 else None   # 第 4 层：打烊后反思
+        self.regard = Regard(guest) if layer >= 4 else None           # 第 4 层：怎么看别的客人（「我眼里的他／她」）
         self.ordered = set()      # 今晚她说起过的菜（当成她点过的）：分得出哪道是老板没等她点、自己上的
         self.heard = []           # 刚才在旁边听见的几轮：[(跟谁说的, 老板那句, 客人那句), …]
         self.last = None          # 老板最近一句，和说这句之前的对话：网页「尝四层记忆」时拿来重问
@@ -138,7 +140,12 @@ class Shop:
 
     def _scene_text(self, seat, mode="说话"):
         """店里的情况；有别的客人时，后面再加一段「店里还有谁」。"""
-        company = self.scene.company_text(seat.guest, self.everyone, mode)
+        met = [o for o in self.everyone if o.KEY != seat.guest.KEY and self.scene.together(seat.guest, o)]
+        chatted = [o.KEY for o in met if seat.diary and any(e.get("with") in (o.NAME, o.CALLED) for e in seat.diary.entries)]
+        company = self.scene.company_text(seat.guest, self.everyone, mode, chatted)
+        for o in met if seat.regard else []:
+            page = seat.regard.as_text(o, self.scene.label(seat.guest, o))
+            company += f"\n\n{page}" if page else ""
         if seat.heard:                              # 旁听的放在前面，不放在最后：离老板那句太近，她会先去接旁边人的话
             company += "\n\n你刚才在旁边听见的（不是跟你说的）：\n" + "\n".join(f"老板对{n}说：{a}\n{n}说：{b}" for n, a, b in seat.heard)
         if self.asides and mode != "后厨":
@@ -287,7 +294,8 @@ class Shop:
         system = build_messages(guest, RecentMemory(), self._scene_text(seat, "后厨"), remembered,
                                 impression=seat.impression.as_text() if seat.impression else None)[0]["content"]
         talked = "\n".join(f"{'老板' if m['role'] == 'user' else '你'}：{m['content']}" for m in seat.memory.as_list())
-        met = len([n for n in self.scene.visits.get(guest.KEY, []) if n in self.scene.visits.get(other.guest.KEY, []) and n < self.scene.night])
+        met = len(self.scene.together(guest, other.guest)) - 1
+        deep = (f"心里最在意的事，对{who}先不说。" if met < 3 else f"心里最在意的事，要你真的觉得{who}靠得住，才会说一点。")
         pace = (f"你们{'以前碰见过 ' + str(met) + ' 次' if met else '是第一次坐在一起'}，这会儿已经说了 {len(said)} 句。"
                 "两个客人搭话，说几句就各吃各的，很平常，谁也不会觉得不礼貌。"
                 f"{ta}的话接完了、你又没有别的真想说的，就选「不说话」或「不想聊了」。不用每句最后都带一个问题。")
@@ -302,7 +310,7 @@ class Shop:
 {pace}
 
 注意：
-- 你们熟不熟，看碰见过几次、以前聊过什么。你对老板的信任只管老板，对{who}没有那么信任：你心里的事，不说。
+- 你们熟不熟，看碰见过几次、以前聊过什么。熟到什么程度，就说到什么程度。你对老板的信任只管老板，不管{who}。{deep}
 - 老板小声告诉过你的事，是只跟你说的，要不要说出去你自己掂量。要是和{who}有关的惊喜，别说破。
 - 【你记得的事】里你们以前已经聊过的，不从头再聊一遍，要提就接着往下说。
 - 不重复已经说过的话，不客套来客套去，不硬找话。话题说完了，换一个真想聊的，或者停下。
@@ -449,7 +457,30 @@ class Shop:
                 step("日记", {"text": meal, "importance": score, "by": "代码"})
         if seat.impression:                         # 第 4 层：打烊后，回想今晚，改写「我对老板的看法」
             step("反思中", {})
-            step("反思", self._reflect(seat))
+            with ThreadPoolExecutor(max_workers=2) as pool:     # 想老板和想旁边那位，两件事互不相干，同时想
+                others = pool.submit(self._reflect_others, seat)
+                step("反思", self._reflect(seat))
+                for page in others.result():
+                    step("眼里", page)
+
+    def _reflect_others(self, seat):
+        """回想今晚也在店里的别的客人，改写「我眼里的他／她」。"""
+        pages = []
+        for other in self._others(seat):
+            who = self._call(seat, other)
+            try:
+                new, dropped = seat.regard.reflect(other.guest, who, self.scene.night, seat.diary.entries,
+                                                   len(self.scene.together(seat.guest, other.guest)))
+            except Exception as error:                  # 断网：这一页今晚不改，日记和对老板的看法不受影响
+                self.tell(f"（{seat.guest.NAME}眼里的{other.guest.NAME}没写成：{error}）")
+                continue
+            self.trace.event("眼里", night=self.scene.night, guest=seat.guest.KEY, about=other.guest.KEY, page=new, dropped=dropped)
+            if new:
+                self.tell(f"\n〔{seat.guest.NAME}眼里的{who}：{new['算什么']}〕")
+                for x in new["看法"]:
+                    self.tell(f"  - {x['一句']}（根据：{x['根据']}）")
+            pages.append({"about": other.guest.KEY, "new": new})
+        return pages
 
     def _reflect(self, seat):
         name, night = seat.guest.NAME, self.scene.night

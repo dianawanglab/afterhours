@@ -92,6 +92,7 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 | 左上角四盏灯笼 | 信任等级（4 档）和每晚变化的原因 |
 | 墙上的木牌 | 今日菜单，点击上菜；红色「饮品」打开完整菜单 |
 | 门帘 / 「去后厨」 | 老板离开，看客人自己聊；聊完并排看两本日记 |
+| 照片墙 | 客人眼里的另一位客人：打烊后根据日记改写，附依据 |
 | 日记本 | 本轮检索到的日记和三项得分；全部日记 |
 | 招财猫 | 反思结果：她对老板的看法，附所依据的日记 |
 | 四味调料 | 同一句话用第 1～4 层记忆分别回答（不写入日记） |
@@ -126,7 +127,7 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 | 只重判 | `python3 eval/exam.py --judge-only eval/results/文件夹` | 只改了判卷规则，不重考 |
 | 只考几层 | `python3 eval/exam.py --layers 3 --runs 3` | 只改了某一层 |
 | 全考 | `python3 eval/exam.py` | 第 1～4 层各 3 遍，最贵，改完一大块再考 |
-| 多位客人 | `python3 eval/company.py` | 改了旁听、小声说、谁来：连过三晚，21 题，代码判 |
+| 多位客人 | `python3 eval/company.py` | 改了旁听、小声说、谁来：连过三晚，24 题，代码判 |
 | 填人工判定 | `python3 eval/exam.py --apply eval/results/文件夹` | 不花钱 |
 
 **判卷**：每道题两个裁判（deepseek-flash 和 gpt-6-luna）都判，意见一样才算数。不一样的放进 `待你判.md`，在「你的判定：」后面写上结论，再运行 `--apply`，成绩单就换上人工判定。
@@ -148,6 +149,7 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 | diary.py | 第 2 层：记录员 + 每位客人的日记本；第 3 层顺手打重要度、存向量 |
 | retrieval.py | 第 3 层：三个分加起来挑 8 条（参数在文件开头） |
 | reflect.py | 第 4 层：打烊后反思，写看法、算信任 |
+| regard.py | 第 4 层：打烊后写「我眼里的他／她」（客人对另一位客人的看法） |
 | menu.py | 大菜单，每晚挑「今日菜单」、排谁来的规则 |
 | npcs/ | 每位客人一个文件：人设、信任升得多快（`TRUST_PACE`）、多久来一次（`COMES`） |
 | tracing.py | 追踪 |

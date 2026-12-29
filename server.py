@@ -82,6 +82,8 @@ def guest_state(seat):
         "table": [{"name": d["菜"], "done": d["吃完"], "note": d.get("备注", "")} for d in scene.table.get(guest.KEY, [])],
         "diary": seat.diary.entries, "trust": imp.trust, "ceiling": imp.ceiling(met),
         "levels": guest.TRUST_LEVELS, "log": imp.log, "view": imp.now, "pastViews": imp.history,
+        "others": [{"key": o.KEY, "name": o.NAME, "ta": o.TA, "start": guest.KNOWS.get(o.KEY, ""), "nights": len(scene.together(guest, o)),
+                    **seat.regard.page(o)} for o in GUESTS if o.KEY != guest.KEY and scene.together(guest, o)],
     }
 
 

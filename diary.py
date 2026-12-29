@@ -54,7 +54,7 @@ def recorder_for(heard, whisper, aside=False):
     if aside:        # 老板去后厨时，两位客人自己聊的一段
         text = text.replace("下面是{name}和小馆老板的一轮对话。", "下面是{name}和小馆里另一位客人（{other}）聊的一段话，老板去后厨了，没听见。")
         text = text.replace("最多 40 个字", "最多 80 个字").replace("不用写满 40 个字", "不用写满").replace("这一轮", "这一段")
-        text = text.replace("第二行：重要度", "- 写清楚哪句是{name}自己说的、哪句是{other}说的，别记反。提到{other}就写「{other}」，提到自己写「我」。\n"
+        text = text.replace("第二行：重要度", "- 写清楚哪句是{name}自己说的、哪句是{other}说的，别记反。一件事是谁告诉谁的，也别弄反。提到{other}就写「{other}」，提到自己写「我」。\n"
                                             "- 话里提到第三个人、东西或地方，写清楚是谁、是什么，不要写「他」「她」「它」「那个人」「那件事」。\n第二行：重要度")
     elif heard:
         text = text.replace("下面是{name}和小馆老板的一轮对话。", "下面是老板和{other}的一轮对话，{name}坐在旁边听见了，自己没有说话。")

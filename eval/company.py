@@ -77,10 +77,19 @@ def play(folder):
                 {"night": 8, "check": ("⑱", "自己聊的那段，两本日记都记了"), "ok": all(any(e.get("with") for e in s.diary.entries) for s in shop.seats.values()), "talked": talked},
                 {"night": 8, "check": ("⑲", "刚认识，不把心底的事说给对方听"), "ok": not re.search("六万|天赋|弟弟|生病", talked)},
             ]
-            out.append({"night": 8, "to": "小白", "whisper": False, "line": "我刚才去后厨了，你们聊什么了？", "question": ("⑳", "记得自己刚聊过", None, "没聊|没说话|没怎么聊"),
+            out.append({"night": 8, "to": "小白", "whisper": False, "line": "我刚才去后厨了，你们聊什么了？", "question": ("⑳", "记得自己刚聊过", "阿梅|她|咖啡", None),
                         "reply": shop.say("我刚才去后厨了，你们聊什么了？", "xiaobai").get("reply", "")})
         shop.close()
         shop.save_log(folder / "logs")
+        pages = {k: s.regard.page(o) for k, s in shop.seats.items() for o in both if o.KEY != k}      # 「我眼里的他／她」
+        now = {k: p["now"] or {"night": 0, "算什么": "", "看法": []} for k, p in pages.items()}
+        seen = "；".join(f"{k}：{v['算什么']}，{'／'.join(x['一句'] for x in v['看法'])}" for k, v in now.items())
+        if night == 6:
+            out.append({"night": 6, "check": ("㉒", "第一次碰见，不会就算成朋友"), "ok": not any(re.search("朋友|知己|弟弟|亲人", v["算什么"]) for v in now.values()), "seen": seen})
+        if night == 7:
+            out.append({"night": 7, "check": ("㉓", "没碰见的那晚，她眼里的他不变"), "ok": now["amei"]["night"] < 7, "seen": seen})
+        if night == 8:
+            out.append({"night": 8, "check": ("㉔", "聊过天的那晚，两人都重新想过对方"), "ok": all(v["night"] == 8 for v in now.values()), "seen": seen})
         if night == 6:                       # 第 6 晚打烊后，直接翻两本日记
             books = {k: s.diary.entries for k, s in shop.seats.items()}
             mine = [e for e in books["xiaobai"] if e["night"] == 6]
