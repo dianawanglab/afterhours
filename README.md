@@ -20,7 +20,7 @@ cp .env.example .env
 python3 server.py
 ```
 
-打开 <http://localhost:8900>，选「熟客的第六晚」进入演示存档。*Open the URL and pick the second save.*
+打开 <http://localhost:8900>，选「第六晚」进入演示存档。*Open the URL and pick 第六晚 (Night 6) under 演示用 (Demo).*
 
 - **API key**：在 `.env` 中填入 `DEEPSEEK_API_KEY` 和 `OPENAI_API_KEY`。不填也能浏览演示存档，但不能对话。*Without keys you can browse the demo save, but not chat.*
 - **Windows**：把后两行换成 `copy .env.example .env` 和 `python server.py`。*On Windows, use these two commands instead.*
@@ -82,7 +82,7 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 
 ### 网页版
 
-四个入口：继续自己的存档、从第一晚开始，以及两份演示存档。「熟客的第六晚」来自评估中实际跑过的五晚，小白第一次来；「老友的第十晚」在它之后又跑了四晚，两位客人已经认识。演示存档里只有老板的台词是写好的，客人的话、日记和看法都由模型生成。每说一句自动存档，退出后可以接着当晚继续。
+四个入口：继续自己的存档、从第一晚开始，以及两份演示存档。「第六晚」来自评估中实际跑过的五晚，小白第一次来；「第十晚」在它之后又跑了四晚，两位客人已经认识。演示存档里只有老板的台词是写好的，客人的话、日记和看法都由模型生成。每说一句自动存档，退出后可以接着当晚继续。
 
 店内物件均可点击，对应不同的记忆模块：
 

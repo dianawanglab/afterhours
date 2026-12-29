@@ -345,10 +345,9 @@ function door() {
   $('#panel').hidden = true; $('#panel').innerHTML = ''; $('#next2')?.remove(); $('#wait').textContent = '';
   const at = s => s.going ? `第 ${s.night} 晚，${s.said ? `说到第 ${s.said} 句` : '刚开门'}` : `第 ${s.night} 晚打烊了，接下来是第 ${s.night + 1} 晚`;
   const { mine: m, six, ten } = S.saves;
-  const demo = (save, s, name, about) => `<div><button data-slot="${s ? 'continue' : 'new'}" data-save="${save}"><b>${name}</b><span>${s ? '接着上次：' + at(s) : about}</span></button>${s ? `<button class="again" data-slot="new" data-save="${save}">重新开始</button>` : ''}</div>`;
-  $('#starts').innerHTML = (m ? `<div><button data-slot="continue" data-save="mine"><b>接着开店</b><span>你的小馆：${at(m)}</span></button></div>` : '')
-    + `<div><button data-slot="new" data-save="mine" ${m ? 'data-sure="0"' : ''}><b>从第一晚开始</b><span>谁都还不认识你</span></button></div>`
-    + demo('six', six, '熟客的第六晚', '演示存档：阿梅认识你五晚了，小白第一次来') + demo('ten', ten, '老友的第十晚', '演示存档：阿梅和小白已经认识四晚了');
+  const demo = (save, s, name, about) => `<div><button data-slot="${s ? 'continue' : 'new'}" data-save="${save}"><b>${name}</b><span>${s?.said || s && !s.going ? (s.going ? `上次到第 ${s.night} 晚第 ${s.said} 句` : `上次到第 ${s.night} 晚打烊`) : about}</span></button>${s?.said || s && !s.going ? `<button class="again" data-slot="new" data-save="${save}">重新开始</button>` : ''}</div>`;
+  $('#starts').innerHTML = `<div class="play">${m ? `<div><button data-slot="continue" data-save="mine"><b>接着开店</b><span>${at(m)}</span></button></div>` : ''}<div><button data-slot="new" data-save="mine" ${m ? 'data-sure="0"' : ''}><b>从第一晚开始</b><span>谁都还不认识你</span></button></div></div>
+    <p class="demos">演示用</p><div class="demo">${demo('six', six, '第六晚', '小白第一次来')}${demo('ten', ten, '第十晚', '阿梅和小白已经熟了')}</div>`;
   $('#title').classList.remove('gone'); $('#title').inert = false; $('#corner').hidden = true; $('#away').hidden = true; $('#stage').classList.remove('away');
 }
 // 店里东西的位置、大小、颜色：团团调好的样子，存在 web/look.json
