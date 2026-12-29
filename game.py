@@ -23,11 +23,11 @@ import scene as scene_file
 from diary import Diary
 from llm import chat, embed
 from memory import RecentMemory
-from menu import dishes_in, menu_text, note_for, pick_tonight
+from menu import dishes_in, menu_text, note_for, ordered_in, pick_tonight
 from prompt import build_messages
 from reflect import Impression
 from regard import Regard
-from scene import FINISH_TAG, Scene
+from scene import STRAY_TAG, Scene
 from tracing import Trace
 
 # 开张时给玩家看的玩法说明（也写进每晚的对话记录，测试时看得到）
@@ -143,7 +143,7 @@ class Shop:
     def wanted(self, seat):
         """没写菜名时上哪几道：从她最近两句里找今晚菜单上的菜（点菜那句后面可能还隔了一句闲话）。"""
         recent = [m["content"] for m in seat.memory.messages if m["role"] == "assistant"][-2:]
-        return dishes_in(" ".join(recent), self.tonight)
+        return ordered_in("。".join(recent), self.tonight)
 
     def serve(self, dishes, notes, said="", to=None):
         """把菜端上桌（dishes 已经确认在今晚的菜单上），再把这个动作告诉客人。"""
@@ -254,7 +254,7 @@ class Shop:
                              why_not=why_not)
             self.tell(f"〔桌上：{dish} 吃完了〕" if why_not is None else f"〔没记上「吃完：{dish}」：{why_not}〕")
         memory.add("assistant", reply)
-        seat.ordered.update(dishes_in(reply, self.tonight))
+        seat.ordered.update(ordered_in(reply, self.tonight))
         seat.last = {"player": player, "before": before, "reply": reply}
         self._hear_names(seat, f"{player} {reply}")
         if not whisper:                             # 旁边的人也听见了；小声说的不给他
@@ -313,7 +313,7 @@ class Shop:
         found, text = re.search(r"\{.*\}", answer or "", re.S), ""
         try:
             data = json.loads(found.group())
-            text = FINISH_TAG.sub("", str(data.get("内容") or "")).strip() if data["选"] == "说话" else ""
+            text = STRAY_TAG.sub("", str(data.get("内容") or "")).strip() if data["选"] == "说话" else ""
         except (AttributeError, KeyError, TypeError, json.JSONDecodeError):
             pass
         self.trace.event("主动开口", night=self.scene.night, guest=seat.guest.KEY, do="说话" if text else "不说话", text=text,
@@ -329,7 +329,7 @@ class Shop:
         old_round = memory.pop_old_round()
         if old_round:
             self._write_diary(seat, old_round)
-        seat.ordered.update(dishes_in(text, self.tonight))
+        seat.ordered.update(ordered_in(text, self.tonight))
         for s in self._others(seat):
             self._hear_names(s, text)
             s.heard.append((self._call(s, seat), QUIET, text))
@@ -419,7 +419,7 @@ class Shop:
             do, text = "不说话", ""                 # 没按格式写：当成没说话，不替他编
         if do not in ("说话", "不说话", "不想聊了") or (do == "说话" and not text):
             do = "不说话"
-        text = FINISH_TAG.sub("", text).strip()
+        text = STRAY_TAG.sub("", text).strip()
         if do == "不说话":
             text = text.strip("（）()。 ")
         self.trace.event("客人聊天", night=self.scene.night, guest=guest.KEY, do=do, text=text, prompt=system + "\n\n" + ask)
@@ -516,7 +516,7 @@ class Shop:
             recent.add(m["role"], m["content"])
         reply = chat(build_messages(guest, recent, scene_text, remembered, now=self._now(seat),
                                     impression=seat.impression.as_text() if layer >= 4 and seat.impression else None))
-        return {"layer": layer, "question": question, "reply": FINISH_TAG.sub("", reply).strip(),
+        return {"layer": layer, "question": question, "reply": STRAY_TAG.sub("", reply).strip(),
                 "recent": len(recent.as_list()),
                 "diary": 0 if layer == 1 else min(30, len(seat.diary.entries)) if layer == 2 else len(picked)}
 

@@ -214,7 +214,7 @@ const PANELS = {
   trust() {
     open('trust', `<h2>${esc(G().name)}信你几分</h2><p class="hint">灯笼管的是${ta()}<b>愿意跟你说多少</b>。亮几盏由代码算，看你做过的事：做到${ta()}看重的就加，踩到底线就减。你们见过 ${G().met} 次，现在最多能亮 ${G().ceiling} 盏。每晚打烊以后才会变，一晚最多变一盏。</p>
     <div class="lv">${[1, 2, 3, 4].map(i => `<div class="${i <= G().trust ? 'on' : ''}${i === G().trust ? ' now' : ''}"><b>第 ${i} 盏</b>${esc(G().levels[i])}</div>`).join('')}</div>
-    <h3>每一晚，你做了什么</h3>${[...G().log].reverse().map(l => `<div class="nt"><p>第 ${l.night} 晚</p><p>${l.信任[0]} 盏 → ${l.信任[1]} 盏</p><div>${l.老板做的事.map(d => `<p class="${d.类别 === '越界' ? 'bad' : 'good'}">${esc(d.对上哪一条 || d.类别)}：${esc(d.事)}</p>`).join('') || '<p>没有${ta()}特别在意的事</p>'}</div></div>`).join('') || `<p class="hint">还没打过烊，${ta()}还没想过你这个人。</p>`}`);
+    <h3>每一晚，你做了什么</h3>${[...G().log].reverse().map(l => `<div class="nt"><p>第 ${l.night} 晚</p><p>${l.信任[0]} 盏 → ${l.信任[1]} 盏</p><div>${l.老板做的事.map(d => `<p class="${d.类别 === '越界' ? 'bad' : 'good'}">${esc(d.对上哪一条 || d.类别)}：${esc(d.事)}</p>`).join('') || `<p>没有${ta()}特别在意的事</p>`}</div></div>`).join('') || `<p class="hint">还没打过烊，${ta()}还没想过你这个人。</p>`}`);
   },
   view() {                               // 每晚只列新想到的；原样留下来的旧看法不重复写，标一句「现在还这么想」
     const why = b => { const l = b.map(i => G().diary[i]).filter(Boolean); return `因为：${l.slice(0, 2).map(e => `第 ${e.night} 晚「${esc(e.text)}」`).join('；')}${l.length > 2 ? `，还有 ${l.length - 2} 条日记` : ''}`; };

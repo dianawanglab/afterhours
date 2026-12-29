@@ -17,6 +17,7 @@ SAVE_FILE = SAVE_DIR / "scene.json"      # 和日记本放在同一个存档文�
 EATING_HINT = 3       # 上桌几轮以后，提示「吃了一阵了」
 EATING_DONE = 6       # 上桌几轮以后还没说吃完，代码直接记成吃完（默认值；角色可以在人设文件里写自己的 EATING_DONE）
 FINISH_TAG = re.compile(r"\s*〔[吃喝]完[:：]?\s*([^〕]*)〕")    # 阿梅写给代码看的标记，老板看不到
+STRAY_TAG = re.compile(r"\s*〔[^〕]*〕?")      # 〔〕只给代码用：写歪了的（比如「〔这行不写〕」）也不给老板看，12 月 28 日加
 # 12 月 21 日：她偶尔写空的〔吃完：〕，以前的规则要求冒号后至少一个字，空的就漏到对话里、还被记录员看到了。现在空的也去掉。
 # 12 月 28 日：热茶她写成〔喝完：热茶〕，也漏到了对话里。现在「吃完」「喝完」都认。
 
@@ -105,7 +106,7 @@ class Scene:
             for dish in re.split(r"[、，,\s]+", name.strip()):
                 if dish and dish not in ("无", "没有"):      # 12-19 考试里出现过〔吃完：无〕
                     results.append((dish, self.finish(guest, dish)))
-        return FINISH_TAG.sub("", reply).strip(), results
+        return STRAY_TAG.sub("", FINISH_TAG.sub("", reply)).strip(), results
 
     def text_for(self, guest, tonight):
         """拼给这位客人看的那一段「店里的情况」。"""

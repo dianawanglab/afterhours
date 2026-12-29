@@ -136,7 +136,7 @@ class Diary:
                          {"role": "user", "content": "请按两行的格式重新写：第一行是这一轮的要点，只写这一轮里真有的事，"
                                                      "小事也照实写；第二行是重要度。"}]
             point, importance, answer = self._ask_recorder(messages, room)
-        if point and ("他" in point or "她" in point):
+        if point and re.search("(?<![吉其])他|她", point):      # 「吉他」「其他」不算，12 月 28 日修
             # 规则里写了不用他/她，模型还是会漏。代码管流程：查到了就让它重写一次
             messages += [{"role": "assistant", "content": answer},
                          {"role": "user", "content": "这条用了「他」或「她」，读的人分不清是谁。把这一句重新写一遍："

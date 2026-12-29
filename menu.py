@@ -63,6 +63,21 @@ def dishes_in(text, tonight):
     return [d for items in tonight.values() for d in items if d in text]
 
 
+# 客人点菜常说简称（「手冲也来一杯」「来两个蛋挞」）。12 月 28 日修：以前只认全名，端上按钮不出现，日记还会错写成「我没点」。
+SHORT = {"手冲": "手冲咖啡", "蛋挞": "葡式蛋挞", "厚多士": "冰淇淋厚多士", "寿喜烧": "一人份寿喜烧", "牛肉面": "红烧牛肉面", "河粉": "越南牛肉河粉",
+         "奶茶": "珍珠奶茶", "石锅拌饭": "韩式石锅拌饭", "拌饭": "韩式石锅拌饭", "意面": "奶油培根意面", "青菜": "蒜蓉炒青菜", "肠粉": "广式肠粉"}
+
+
+def ordered_in(text, tonight):
+    """客人这句话里点了哪几道：全名都算；简称要像在点菜（「来杯……」「……来一份」）才算，光是聊到不算。"""
+    hits = set(dishes_in(text, tonight))
+    for short, dish in SHORT.items():
+        if re.search(rf"(?<![不没后本原起])(?:来|要|加|点)(?:上|了)?(?:[一两二三半]?[个份杯碗块盘]|[一两]点)(?:热的?)?{short}"
+                     rf"|{short}(?:也|再|就|给我|先)*(?:来|要)(?:上)?[一两二三个份杯碗块盘]", text):
+            hits.add(dish)
+    return [d for items in tonight.values() for d in items if d in hits]
+
+
 def note_for(text, dish):
     """「上菜 红烧牛肉面（不加葱）」里，这道菜后面括号里的定制备注。没有就返回空字符串。"""
     found = re.search(re.escape(dish) + r"\s*[（(]([^）)]+)[）)]", text)
