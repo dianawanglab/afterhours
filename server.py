@@ -16,7 +16,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import game
-from regard import TALK_NAMES
 from llm import chat
 from menu import PRICES, who_comes
 from npcs import amei, xiaobai
@@ -127,7 +126,7 @@ def guest_state(seat):
         "diary": seat.diary.entries, "trust": imp.trust, "ceiling": imp.ceiling(met),
         "cards": guest.TRUST_CARDS, "log": imp.log, "view": imp.now, "pastViews": imp.history,
         "others": [{"key": o.KEY, "name": o.NAME, "ta": o.TA, "nights": len(scene.together(guest, o)),
-                    "level": seat.regard.level(o), "talkLevels": guest.TALK_LEVELS, "talkNames": TALK_NAMES,
+                    "level": seat.regard.level(o), "talkNames": {n: card[0] for n, card in guest.TRUST_CARDS.items()},
                     **seat.regard.page(o)} for o in GUESTS if o.KEY != guest.KEY and scene.together(guest, o)],
     }
 

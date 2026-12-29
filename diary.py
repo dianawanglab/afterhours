@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from llm import chat, embed
+from retrieval import as_line
 
 # 考试（eval/exam.py）会设 AFTERHOURS_SAVES，把存档放进临时文件夹，不碰你自己的 saves/
 SAVE_DIR = Path(os.environ.get("AFTERHOURS_SAVES") or Path(__file__).parent / "saves")
@@ -187,4 +188,4 @@ class Diary:
 
     def as_text(self, limit=30):
         # 第 2 层：没有检索，只拿最近 30 条，防止提示词越来越长
-        return "\n".join(f"- 第 {e['night']} 晚：{e['text']}" for e in self.entries[-limit:])
+        return "\n".join(as_line(e) for e in self.entries[-limit:])

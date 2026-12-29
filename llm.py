@@ -1,5 +1,6 @@
 # 和模型说话的地方：把一串消息发给 deepseek-flash，拿回一句回复。
 # key 放在本文件夹的 .env 里。程序不会打印 key。
+import http.client
 import json
 import os
 import random
@@ -15,18 +16,27 @@ URL = "https://api.deepseek.com/chat/completions"
 ENV_FILES = [Path(__file__).parent / ".env"]
 
 
-def post(request, timeout):
+def post(request, timeout, limit=60):
     """把请求发出去。对方说「太忙了」（429 或 5xx）就等一等再试；别的错照样报。
-    玩游戏时最多等 4 秒左右；考试时（有 AFTERHOURS_USAGE）同时问的人多，肯多等几次。"""
+    玩游戏时最多等 4 秒左右；考试时（有 AFTERHOURS_USAGE）同时问的人多，肯多等几次。
+    timeout：多久没动静就算断了；limit：一次总共最多等几秒。对方有时一直说「还在想」却不回话，挂过六分钟，所以两样都要。"""
     waits = (2, 5, 10, 20, 40) if os.environ.get("AFTERHOURS_USAGE") else (1, 3)
     for wait in (*waits, None):
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
-                return json.load(response)
+                end, parts = time.time() + limit, []
+                while part := response.read1(65536):
+                    parts.append(part)
+                    if time.time() > end:
+                        raise TimeoutError("等太久了")
+                return json.loads(b"".join(parts))
         except urllib.error.HTTPError as error:
             if wait is None or not (error.code == 429 or error.code >= 500):
                 raise
-            time.sleep(wait * random.uniform(0.7, 1.3))      # 错开一点，免得大家又同时来问
+        except (urllib.error.URLError, OSError, http.client.HTTPException):      # 断了一下网、或者很久没动静：也再试。12 月 29 日加：以前打烊时断一下，正在写的那轮日记就丢了
+            if wait is None:
+                raise
+        time.sleep(wait * random.uniform(0.7, 1.3))          # 错开一点，免得大家又同时来问
 
 
 def load_key(name="DEEPSEEK_API_KEY"):
@@ -65,7 +75,7 @@ def _call(messages, temperature, max_tokens, who):
         "Content-Type": "application/json",
         "Authorization": f"Bearer {key}",
     })
-    data = post(request, timeout=180)
+    data = post(request, timeout=45, limit=60 if max_tokens <= 2000 else 240)      # 反思要想很久，多给一点
     usage.log(who, MODEL, data.get("usage"))
     return (data["choices"][0]["message"].get("content") or "").strip()
 

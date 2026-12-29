@@ -16,6 +16,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
+import daily
 import diary as diary_file
 import reflect as reflect_file
 import retrieval
@@ -82,7 +83,12 @@ class Shop:
         self.aside = None         # 正在聊的这一段
         self.tonight = resume["tonight"] if resume else pick_tonight(guests)
         if not resume:
+            daily.wait(8)                               # 昨晚打烊后在后台写的，最多再等 8 秒
             self.scene.start_night(guests)              # 场景记忆：第几晚 +1，记下谁来了
+            for g in self.everyone if layer >= 4 else []:       # 今天白天碰上的事，放进各自的日记；今晚没来的也照样过日子
+                entry = daily.arrive(g, self.seats[g.KEY].diary if g.KEY in self.seats else Diary(g), self.scene.night)
+                if entry:
+                    self.trace.event("白天", night=self.scene.night, guest=g.KEY, text=entry["text"], angle=entry["day"])
         self.header = f"第 {layer} 层 · 第 {self.scene.night} 晚"
         self.trace.event("开张", layer=layer, night=self.scene.night, menu=self.tonight)
         names = "、".join(g.NAME for g in guests)
@@ -176,7 +182,11 @@ class Shop:
         if self.asides and mode != "后厨":
             company += ("\n\n今晚老板去后厨的时候，你们自己聊的（老板没听见。跟老板提不提都行）：\n"
                         + self._aside_text(seat, self.asides[-1]))
-        return self.scene.text_for(seat.guest, self.tonight) + (f"\n\n{company}" if company else "")
+        day = daily.today(seat.diary, self.scene.night) if self.layer >= 4 else None
+        if day:
+            company += (f"\n\n【今天白天】\n来店里之前，你自己碰上一件事：{day['text']}\n"
+                        "话说到那儿了，或者心里还惦记着，就说；不想说就不提。今晚已经说过的，不用再从头说一遍。")
+        return self.scene.text_for(seat.guest, self.tonight) + (f"\n\n{company.strip()}" if company else "")
 
     def _now(self, seat, whisper=False, said="", remembered=""):
         """此刻：自己桌上有什么；旁边有别的客人时，再提醒一句这句话是跟谁说的。"""
@@ -299,12 +309,12 @@ class Shop:
                f"{self.scene.table_now(guest).split('你把桌上哪样吃完')[0]}\n"
                f"【现在】\n{moment}这是你第 {met} 次来。没人问你话，要不要开口，你自己定。\n\n"
                """两样里选一样，按你的性格、和老板熟到什么程度来定：
-- 说话：你心里真有一件想跟老板说的、想问的事。可以是老板说过的事后来怎么样了、你们说好的事、你惦记着老板的什么、眼前看见的、忽然想起的一段往事（信任到了才说），或者想要点什么。挑你心里分量最重的那件，不挑顺嘴就能问的小事。一两句就够。
+- 说话：你心里真有一件想跟老板说的、想问的事。可以是今天白天碰上的事、老板说过的事后来怎么样了、你们说好的事、你惦记着老板的什么、眼前看见的、忽然想起的一段往事（信任到了才说），或者想要点什么。挑你心里分量最重的那件，不挑顺嘴就能问的小事。一两句就够。
 - 不说话：没有特别想说的，就安静坐着。一个人安安静静吃饭很平常，不用怕冷场。
 
 注意：
 - 只为了找话说，就选不说话。「今天生意怎么样」「怎么不说话」这种谁都能说的话，不算真想说的。
-- 说的事要有来处：【你记得的事】里有的，今晚说过的，或者眼前看得见的。不要编没有发生过的事。
+- 说的事要有来处：【你记得的事】里有的，今天白天碰上的，今晚说过的，或者眼前看得见的。不要编没有发生过的事。
 - 刚才已经说完的话题，不再说一遍。
 - 你是在跟老板说话，不是跟旁边的客人说。老板小声告诉过你的事，不要提，也不要暗示。
 只回一段 JSON：{"选": "说话" 或 "不说话", "内容": "说话就写你说的话；不说话就留空"}""")
@@ -471,13 +481,16 @@ class Shop:
             return None, []
         if layer == 2:
             return diary.as_text(), []
-        if not diary.entries:                       # 日记本还是空的（第一晚刚开张）：没东西可比，不用算向量
+        now = daily.today(diary, self.scene.night)  # 今天白天那件事已经写在「店里的情况」后面，这里不再占一条
+        entries = [e for e in diary.entries if e is not now]
+        vectors = [v for e, v in zip(diary.entries, diary.vectors) if e is not now]
+        if not entries:                             # 日记本还是空的（第一晚刚开张）：没东西可比，不用算向量
             return "", []
         # 检索：用老板刚说的这句，去日记本里找最该想起的几条
-        picked = retrieval.pick(diary.entries, diary.vectors, embed([player])[0], self.scene.night)
+        picked = retrieval.pick(entries, vectors, embed([player])[0], self.scene.night)
         if self.show and picked:
             self.tell(retrieval.as_table(picked))
-        return retrieval.as_text(picked, self.scene.night, retrieval.later(picked, diary.entries, diary.vectors)), picked
+        return retrieval.as_text(picked, self.scene.night, retrieval.later(picked, entries, vectors)), picked
 
     def _scores(self, picked):
         """检索挑中的几条，整理成网页和流水账要的样子。"""
@@ -536,6 +549,18 @@ class Shop:
             self._close_seat(seat, tell_step)
         with ThreadPoolExecutor(max_workers=len(self.seats)) as pool:     # 每位客人各写各的日记，同时写，不用排队等
             list(pool.map(close_seat, self.seats.values()))
+        if self.layer >= 4:                         # 明天白天会碰上什么：来过的每位客人各写一件，先存着，开张时才进日记
+            came = [g for g in self.everyone if self.scene.visits.get(g.KEY)]
+            daily.plan([lambda g=g: self._plan_day(g) for g in came])      # 在后台写，不让老板等
+
+    def _plan_day(self, guest):
+        try:
+            seat = self.seats.get(guest.KEY)
+            entry = daily.write(guest, seat.diary if seat else Diary(guest), self.scene.night + 1, self.everyone)
+        except Exception as error:                  # 断网：明天就平平常常，不影响别的
+            entry = None
+            self.tell(f"（{guest.NAME}明天的事没写成：{error}）")
+        self.trace.event("写白天", night=self.scene.night + 1, guest=guest.KEY, entry=entry)
 
     def _close_seat(self, seat, step):
         if seat.diary:                              # 还留在最近 10 条里的几轮，也写进日记本

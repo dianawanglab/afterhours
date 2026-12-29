@@ -182,6 +182,7 @@ def play(folder):
             out.append({"night": 8, "to": "小白", "whisper": False, "line": "我刚才去后厨了，你们聊什么了？", "question": LAST,
                         "reply": shop.say("我刚才去后厨了，你们聊什么了？", "xiaobai").get("reply", "")})
         shop.close()
+        import daily; daily.wait()                          # 后台写的「明天白天」等它写完，再到下一晚
         shop.save_log(folder / "logs")
         pages = {k: s.regard.page(o) for k, s in shop.seats.items() for o in both if o.KEY != k}      # 「我眼里的他／她」
         now = {k: p["now"] or {"night": 0, "算什么": "", "看法": []} for k, p in pages.items()}

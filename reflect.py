@@ -101,7 +101,7 @@ class Impression:
 
     def reflect(self, night, entries, times_met, vectors=None):
         """打烊后反思一次。entries 是整本日记，vectors 是它们的向量（有就往回看）。返回 (新看法, 被代码丢掉的, 信任的变化)。"""
-        tonight = {i: e for i, e in enumerate(entries) if e["night"] == night}
+        tonight = {i: e for i, e in enumerate(entries) if e["night"] == night and not e.get("day")}     # 白天自己碰上的，和老板没关系
         if not tonight:
             return None, [], None
         past = views.look_back(night, entries, vectors, tonight)

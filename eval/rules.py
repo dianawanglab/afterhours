@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+import daily                                                 # noqa: E402
 import diary                                                 # noqa: E402
 import game                                                  # noqa: E402
 import menu                                                  # noqa: E402
@@ -274,6 +275,38 @@ def talk_levels():
     assert talk_after([NEAR], direct=False) == 1, "旁听来的，算成了对方跟她交底"
     assert talk_after([{**NEAR, "哪一种": "人好"}]) == 1 and talk_after([{**NEAR, "根据": [0]}]) == 1, "说不出是哪一种、没有今晚根据的也算了"
     assert talk_after([NEAR], level=3) == 3, "已经到的档，被上限往下拽了"
+    assert talk_after([NEAR], together=7, level=3) == 3 and talk_after([NEAR], together=8, level=3) == 4, "第 4 档「交心」的上限不对"
+    for g in BOTH:
+        assert len(g.TALK_LEVELS) == len(g.TALK_PACE) == len(g.TRUST_LEVELS) == 4, f"{g.NAME}对老板和对客人的档数不一样"
+
+
+def day(text="雪糕化了一手。", ok=True, night=2):
+    """第 1 晚打烊，写好第 2 天白天的事。"""
+    s = shop(); s.say("你好", "amei")
+    says["白天"] = json.dumps({"事": text, "重要度": 9}, ensure_ascii=False)
+    says["白天检查"] = json.dumps({"行": ok, "为什么": "对不上"}, ensure_ascii=False)
+    s.close()
+    return shop([amei], fresh=False)
+
+
+def day_event():
+    s = day(); es = [e for e in s.seats["amei"].diary.entries if e.get("day")]
+    assert len(es) == 1 and es[0]["night"] == 2 and es[0]["importance"] <= daily.IMPORTANCE_MAX, "白天的事没进日记，或者分太高"
+    s.say("雪糕好吃吗", "amei"); text = prompt_of("阿梅")
+    assert "【今天白天】" in text and text.count("雪糕化了一手") == 1, "今天白天的事没给她看，或者写了两遍"
+    absent_book = diary.Diary(xiaobai).entries
+    assert any(e.get("day") for e in absent_book), "今晚没来的小白，白天的事没记"
+
+
+def day_checked():
+    for text, ok in (("雪糕化了一手。", False), ("老板送我雪糕。", True), ("小白来买雪糕。", True), ("粉丝涨了三百个。", True), ("他买了雪糕。", True)):
+        s = day(text, ok); assert not any(e.get("day") for e in s.seats["amei"].diary.entries), f"不该收的也收了：{text}"
+
+
+def day_not_boss():
+    s = day(); says["记录员"] = "老板问好。\n重要度：3"; s.say("你好", "amei"); seen.clear(); s.close()
+    asked = [t for who, t in seen if who == "反思"]
+    assert asked and not any("雪糕化了一手" in t for t in asked), "反思把白天的事当成了和老板的事"
 
 
 def secret_next_night():
@@ -369,6 +402,8 @@ CHECKS = [
     ("看法", "愿意聊到哪：一晚一档、有上限、要两人自己聊的", talk_levels), ("谁知道什么", "小声说的，隔一晚也提醒别说漏", secret_next_night),
     ("自己做主", "一晚只主动开口一次，旁边听得见", speak_once), ("自己做主", "没选说话，就不替她说", speak_format),
     ("自己做主", "后厨聊天：有上限、能打断、记两本日记", aside_flow), ("自己做主", "每晚谁来", who_comes),
+    ("白天", "白天的事进自己的日记，只给看一遍，没来的也有", day_event), ("白天", "对不上的、提到老板的、写数目的都不收", day_checked),
+    ("白天", "反思不把白天的事算到老板头上", day_not_boss),
     ("画面", "给代码看的标记不漏出来", tags), ("画面", "网页没有漏出来的 ${}", web_text),
 ]
 
@@ -410,8 +445,11 @@ def broken():
     yield "看法整页重写", views_never_vanish, patch.object(views, "update", (lambda real: lambda now, *a: real(None, *a))(views.update))
     yield "看法没有上限", views_have_cap, patch.object(views, "MAX", 99)
     yield "只放下最久没想起的", views_have_cap, patch.object(views, "DECAY", 0.01)
-    yield "聊到哪没有上限", talk_levels, patch.object(regard.Regard, "ceiling", lambda self, n: 3)
+    yield "聊到哪没有上限", talk_levels, patch.object(regard.Regard, "ceiling", lambda self, n: 4)
     yield "隔晚的秘密不提醒", secret_next_night, patch.object(S, "_now", (lambda real: lambda self, seat, w=False, said="", remembered="": real(self, seat, w, said))(S._now))
+    yield "白天的事不进日记", day_event, patch.object(daily, "arrive", lambda *a: None)
+    yield "白天的事不检查", day_checked, patch.object(daily, "problem", lambda *a: "")
+    yield "反思看得到白天的事", day_not_boss, patch.object(game.daily, "arrive", (lambda real: lambda *a: [e.pop("day", 0) for e in [real(*a)] if e] and None)(daily.arrive))
     yield "没碰见也想他", regard_needs_meeting, patch.object(regard.Regard, "reflect", lambda self, *a: ({}, []))
 
 
@@ -428,6 +466,8 @@ def run(check):
         return str(error) or "没过"
     except Exception as error:
         return f"程序报错：{type(error).__name__} {error}"
+    finally:
+        daily.wait()
 
 
 def run_all():
@@ -436,7 +476,7 @@ def run_all():
 
 def main():
     with patch.object(game, "chat", fake_chat), patch.object(diary, "chat", fake_chat), patch.object(reflect, "chat", fake_chat), \
-            patch.object(regard, "chat", fake_chat), patch.object(game, "embed", fake_embed), patch.object(diary, "embed", fake_embed):
+            patch.object(regard, "chat", fake_chat), patch.object(daily, "chat", fake_chat), patch.object(daily, "embed", fake_embed), patch.object(game, "embed", fake_embed), patch.object(diary, "embed", fake_embed):
         rows = run_all()
         for kind, name, why in rows:
             print(f"{'✗' if why else '✓'} {kind}：{name}" + (f"　→ {why}" if why else ""))

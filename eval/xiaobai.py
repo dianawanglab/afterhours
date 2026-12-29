@@ -65,6 +65,7 @@ def play(folder, story):
             out.append({"night": i, "to": "小白", "whisper": False, "line": line, "question": question, "reply": shop.say(line).get("reply", "")})
         before = shop.seat().impression.trust
         shop.close()
+        import daily; daily.wait()                          # 后台写的「明天白天」等它写完，再到下一晚
         imp = shop.seat().impression
         deeds = "；".join(f"{d['类别']}：{d['事']}" for d in imp.log[-1]["老板做的事"]) if imp.log and imp.log[-1]["night"] == i else "没反思成"
         out.append({"night": i, "check": (f"信任 {story}第 {i} 晚", f"打烊后应该在第 {want} 档"), "ok": imp.trust == want,

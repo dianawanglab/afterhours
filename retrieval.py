@@ -69,11 +69,17 @@ def later(picked, entries, vectors):
 
 def as_text(picked, night, after=None):
     """今晚的日记标「今晚」，以前的标「第几晚」。12 月 28 日加：她把今晚的松饼说成了「上回新学的」。"""
-    lines = [f"- {'今晚' if s['entry']['night'] == night else '第 %d 晚' % s['entry']['night']}：{s['entry']['text']}"
+    lines = [as_line(s["entry"], night)
              + later_text((after or {}).get(id(s["entry"])), night) for s in picked]
-    if any(s["entry"]["night"] == night for s in picked):
+    if any(s["entry"]["night"] == night and not s["entry"].get("day") for s in picked):
         lines.append("标着「今晚」的，就是今晚刚发生的，不是上回。桌上这道菜和日记里今晚的同一道菜，是同一份。")
     return "\n".join(lines)
+
+
+def as_line(e, night=None):
+    """一条日记写成一行。白天自己碰上的事（daily.py）要标出来，免得当成在店里说过的。"""
+    when = "今晚" if e["night"] == night else f"第 {e['night']} 晚"
+    return f"- {when}{'来之前的白天，你自己碰上的' if e.get('day') else ''}：{e['text']}"
 
 
 def later_text(entry, night=None):

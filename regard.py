@@ -1,7 +1,8 @@
 # 「我眼里的他／她」：客人对另一位客人的看法（12 月 28 日和团团一起定的，12 月 29 日改）。
 # 和 reflect.py 的区别：那边想的是老板，这边想的是坐在旁边的另一位客人。
 #   一样的（views.py）：从以前的日记里挑 6 条最相关的一起看；旧看法一条一条过；每句要有日记当根据；最多留 6 句。
-#   不一样的：对老板算信任 4 档，看的是老板做没做她看重的事；对客人算「愿意聊到哪」3 档，看的是两个人处出来的事。
+#   不一样的：对老板算信任 4 档，看的是老板做没做她看重的事；对客人算「愿意聊到哪」，也是 4 档，名字和信任一样（npcs/ 里的 TRUST_CARDS），看的是两个人处出来的事。
+#   12 月 29 日从 3 档改成 4 档：团团说对老板四档、对客人三档不对等。原来的 3 档没动，上面加了一档「交心」，旧存档照样能用。
 # 「愿意聊到哪」和信任一样由代码算：模型只挑出今晚处出来的事（走近／疏远），代码检查根据，再升降，一晚最多一档，
 #   上限看一起在店里几晚（npcs/ 里的 TALK_PACE）。每档说什么、不说什么、什么语气，写在 npcs/ 里的 TALK_LEVELS。
 #   它只管客人自己聊天的时候（去后厨），不管他们跟老板说什么。
@@ -13,7 +14,6 @@ import diary as diary_file
 import views
 from llm import chat
 
-TALK_NAMES = {1: "聊眼前的", 2: "聊日常", 3: "肯说心事"}
 CLOSER = {"记得", "交底", "接住", "替你想"}      # 走近的四种，模型要写出是哪一种，代码检查
 
 REGARDER = """你是{name}。{about}
@@ -48,7 +48,7 @@ REGARDER = """你是{name}。{about}
 class Regard:
     def __init__(self, guest):
         for need in ("TALK_LEVELS", "TALK_PACE"):
-            assert hasattr(guest, need), f"{guest.NAME} 还没写 {need}，不能和别的客人聊天"
+            assert len(getattr(guest, need, ())) == 4, f"{guest.NAME} 的 {need} 要写满 4 档，才能和别的客人聊天"
         self.guest = guest
         self.file = diary_file.SAVE_DIR / f"{guest.KEY}_others.json"
         # {"xiaobai": {"now": {"night", "看法", "变化", "算什么", "聊到", "处出来的事"} 或 None, "history": [以前的每一版]}}
@@ -67,7 +67,7 @@ class Regard:
     def talk_text(self, other, who):
         """客人自己聊天时放进提示词：和对方能聊到哪。"""
         n = self.level(other)
-        return f"你愿意跟{who}聊到第 {n} 档（一共 3 档）：{self.guest.TALK_LEVELS[n]}"
+        return f"你愿意跟{who}聊到第 {n} 档（一共 4 档）：{self.guest.TALK_LEVELS[n]}"
 
     def as_text(self, other, who):
         """放进发给这位客人的提示词。还没想过，就什么都不写。"""

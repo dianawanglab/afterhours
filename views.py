@@ -58,7 +58,7 @@ def numbers(basis):
 
 def look_back(night, entries, vectors, tonight, among=None):
     """拿今晚每条日记去找以前最相关的，合起来挑总分最高的 PAST_K 条。among：只在这几条里挑（想另一位客人时，只看和对方有关的）。"""
-    past = [i for i, e in enumerate(entries) if e["night"] < night and (among is None or i in among)]
+    past = [i for i, e in enumerate(entries) if e["night"] < night and not e.get("day") and (among is None or i in among)]
     if not past or not vectors or len(vectors) != len(entries):
         return {}
     best = {}                               # 编号 → 拿今晚哪条去找时得到的最高总分
