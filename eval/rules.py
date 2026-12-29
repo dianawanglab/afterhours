@@ -85,6 +85,12 @@ def names():
     assert "今晚小白也在" in prompt_of("阿梅"), "介绍过还不知道名字"
 
 
+def who_is_who():
+    s = shop(); s.say("旁边这位叫小白", "amei"); s.say("你好", "amei")
+    assert "小白就是那位戴白耳机的男生" in prompt_of("阿梅"), "知道名字以后，就看不出他是男生了"
+    assert "的男生" in xiaobai.PERSONA[:40] and "的女生" in amei.PERSONA[:40], "人设里没写自己是男生还是女生"
+
+
 def recent_ten():
     s = shop([amei])
     for i in range(6):
@@ -385,7 +391,7 @@ def web_text():
 
 CHECKS = [
     ("谁知道什么", "大声说的，旁边听得见", heard_loud), ("谁知道什么", "小声说的，提示词和日记里都没有", heard_whisper),
-    ("谁知道什么", "没来的那晚，他不知道", absent), ("谁知道什么", "没介绍过，叫不出名字", names),
+    ("谁知道什么", "没来的那晚，他不知道", absent), ("谁知道什么", "没介绍过，叫不出名字", names), ("谁知道什么", "知道名字以后，还知道是男生还是女生", who_is_who),
     ("记忆", "超过 5 个来回，最早的当场写进日记", recent_ten), ("记忆", "打烊时剩下的一起写", close_writes_all),
     ("记忆", "接着开店，今晚一样不少", resume), ("记忆", "今晚的日记标着「今晚」", tonight_label),
     ("记忆", "检索挑得中很久以前最相关的", pick_relevant), ("记忆", "记录员：「吉他」不算「他」", recorder_pronoun),
@@ -415,6 +421,7 @@ def broken():
     yield "小声说的，旁边也听见", heard_whisper, patch.object(S, "_talk", lambda self, seat, p, whisper=False: talk(self, seat, p, False))
     yield "大声说的，旁边听不见", heard_loud, patch.object(S, "_others", lambda self, seat: [])
     yield "没来的人也写进日记", absent, patch.object(D, "__init__", (lambda real: lambda self, g: (real(self, g), self.entries.append({"night": 1, "text": "腌萝卜", "importance": 5}), self.vectors.append(fake_embed(["萝卜"])[0]))[0])(D.__init__))
+    yield "不写明是谁", who_is_who, patch.object(xiaobai, "CALLED", "那位客人")
     yield "没介绍也知道名字", names, patch.object(scene.Scene, "label", lambda self, a, b: b.NAME)
     yield "挤出去的不写日记", recent_ten, patch.object(S, "_write_diary", lambda self, *a, **k: None)
     yield "打烊不写剩下的", close_writes_all, patch.object(S, "_close_seat", lambda self, seat, step: None)

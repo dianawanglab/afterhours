@@ -162,7 +162,9 @@ class Scene:
             together = [n for n in self.together(guest, other) if n < self.night]
             if here:
                 lines.append(f"今晚{who}也在，就坐在你旁边。" + (f"你们以前在这家店碰见过 {len(together)} 次。" if together else "你们在这家店是第一次碰见。"))
-                if who != other.NAME:
+                if who == other.NAME:       # 知道名字以后也要写明是谁：不写，就看不出是男生还是女生（12 月 29 日，小白被喊「阿姨」，阿梅没觉得不对）
+                    lines.append(f"{who}就是{other.CALLED}。")
+                else:
                     lines.append(f"你不知道{other.TA}叫什么。老板要是提起一个你没听过的名字，多半说的就是旁边这位，先问一句「是旁边这位吗」，再照你知道的答。")
                 knows = guest.KNOWS.get(other.KEY, "")
                 lines.append(knows.replace("除了这件事，你们不熟。", "这件事你们早就聊过了，不用再从头提。") if other.KEY in chatted else knows)

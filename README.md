@@ -123,7 +123,7 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 | 档 | 命令 | 什么时候用 |
 |---|---|---|
 | **一次全考** | `python3 eval/all.py --yes` | 最贵，开考前先想好。改完一大块再考：下面这些全跑，合成一张按「本事」排的总成绩单 |
-| 规则题 | `python3 eval/rules.py` | 改了任何代码都先跑：39 条规则，几秒，不花钱。加 `--break` 会故意弄坏 39 种，看题目抓不抓得住 |
+| 规则题 | `python3 eval/rules.py` | 改了任何代码都先跑：40 条规则，几秒，不花钱。加 `--break` 会故意弄坏 40 种，看题目抓不抓得住 |
 | 考官自测 | `python3 eval/judge_check.py` | 改了题目或判卷标准：每题给裁判一句对的、一句错的，看分不分得清 |
 | 小测 | `python3 eval/quick.py` | 只改了记录员：拿录好的对话让记录员重写，不重玩 |
 | 反思小测 | `python3 eval/reflect_quick.py` | 只改了反思：拿存好的日记直接反思 |
