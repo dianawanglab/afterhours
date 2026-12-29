@@ -29,11 +29,14 @@ def post(request, timeout, limit=60):
                     parts.append(part)
                     if time.time() > end:
                         raise TimeoutError("等太久了")
-                return json.loads(b"".join(parts))
+                data = json.loads(b"".join(parts))
+                if not isinstance(data, dict):               # 偶尔只回一个 null，也算没回答
+                    raise ValueError("模型回了一个空的回答")
+                return data
         except urllib.error.HTTPError as error:
             if wait is None or not (error.code == 429 or error.code >= 500):
                 raise
-        except (urllib.error.URLError, OSError, http.client.HTTPException):      # 断了一下网、或者很久没动静：也再试。12 月 29 日加：以前打烊时断一下，正在写的那轮日记就丢了
+        except (urllib.error.URLError, OSError, http.client.HTTPException, ValueError):      # 断了一下网、或者很久没动静：也再试。12 月 29 日加：以前打烊时断一下，正在写的那轮日记就丢了
             if wait is None:
                 raise
         time.sleep(wait * random.uniform(0.7, 1.3))          # 错开一点，免得大家又同时来问
