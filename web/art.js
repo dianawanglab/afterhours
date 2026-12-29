@@ -8,11 +8,11 @@ const LOOK0 = {
   wall: '#80583c', wood: '#c78950', cloth: '#3d5560', bright: 1, glow: .45, font: 1,
   'h-trust.s': 1, 'h-scene.s': 1.05, 'h-diary.s': 1.1, 'h-brain.s': .8, 'h-view.s': 1.12, 'h-close.s': 1.3, 'h-menu.s': 1,
 };
-const BODY0 = { size: 1, y: 0, head: 1, eye: 1, gap: 1, brow: 0, blush: .35, skin: '#f3c9a5', hair: '#3f2c2a', coat: '#b0835a', shirt: '#f3e6cd' };
+const BODY0 = { size: 1, y: 0, head: 1, eye: 1, gap: 1, brow: 0, blush: .22, skin: '#f3c9a5', hair: '#3f2c2a', coat: '#b0835a', shirt: '#f3e6cd' };
 let P = {};
 const look = k => P[k] ?? LOOK0[k] ?? (k.endsWith('.s') ? 1 : 0);
 // 每位客人和 BODY0 不一样的默认值；shirt 对小白来说是卫衣
-const BODIES = { xiaobai: { blush: .22, skin: '#f5cfac', hair: '#8f5f3d', coat: '#58747f', shirt: '#ecc97a' } };
+const BODIES = { xiaobai: { blush: .35, skin: '#f5cfac', hair: '#8f5f3d', coat: '#58747f', shirt: '#ecc97a' } };
 const body = (key, k) => P[`${key}.${k}`] ?? BODIES[key]?.[k] ?? BODY0[k];
 
 const hot = (id, label, x, y, inner) =>
@@ -59,7 +59,7 @@ function room() {
     ${lines(9, i => `<circle class="star" cx="${282 + (i * 61) % 205}" cy="${274 + (i * 37) % 84}" r="${1.6 + i % 2}" fill="#fff0c9"/>`)}</g>
   <g fill="none" stroke="#3b2318"><rect x="262" y="256" width="244" height="250" stroke-width="14"/><path d="M384 262v238M268 380h232" stroke-width="8"/></g>
   <rect x="250" y="500" width="268" height="14" rx="3" fill="#8f5d3b"/>
-  <g transform="translate(491 226) scale(.9)" fill="#c39a6b"><circle cx="-17" cy="-66" r="9"/><circle cx="17" cy="-66" r="9"/><path d="M-20 0Q-26-38 0-40 26-38 20 0z"/><circle cy="-52" r="23"/><ellipse cx="-17" cy="-5" rx="11" ry="8"/><ellipse cx="17" cy="-5" rx="11" ry="8"/><path d="M-19-28q-10 6-9 15M19-28q10 6 9 15" stroke="#b58a5b" stroke-width="9" stroke-linecap="round" fill="none"/><ellipse cy="-45" rx="10" ry="8" fill="#ecd9b6"/><g fill="#3b2219"><circle cx="-9" cy="-56" r="2.6"/><circle cx="9" cy="-56" r="2.6"/><ellipse cy="-48" rx="3.4" ry="2.5"/></g></g>
+  <g transform="translate(446 500)" fill="#c39a6b"><circle cx="-17" cy="-66" r="9"/><circle cx="17" cy="-66" r="9"/><path d="M-20 0Q-26-38 0-40 26-38 20 0z"/><circle cy="-52" r="23"/><ellipse cx="-17" cy="-5" rx="11" ry="8"/><ellipse cx="17" cy="-5" rx="11" ry="8"/><path d="M-19-28q-10 6-9 15M19-28q10 6 9 15" stroke="#b58a5b" stroke-width="9" stroke-linecap="round" fill="none"/><ellipse cy="-45" rx="10" ry="8" fill="#ecd9b6"/><g fill="#3b2219"><circle cx="-9" cy="-56" r="2.6"/><circle cx="9" cy="-56" r="2.6"/><ellipse cy="-48" rx="3.4" ry="2.5"/></g></g>
   <g><rect x="572" y="262" width="436" height="440" fill="#3b2318"/><rect x="586" y="276" width="408" height="424" fill="#22323a"/>
     <circle cx="640" cy="470" r="26" fill="#ffcf7a" opacity=".28"/><circle cx="940" cy="450" r="34" fill="#e8b06a" opacity=".24"/><circle cx="975" cy="520" r="18" fill="#ffdf9e" opacity=".3"/>
     <path d="M790 276v424M586 520h408" stroke="#3b2318" stroke-width="10"/></g>

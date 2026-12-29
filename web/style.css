@@ -23,7 +23,8 @@ button:focus-visible,input:focus-visible{outline:3px solid #eeb64e;outline-offse
 .closed .guest{opacity:0;pointer-events:none}
 
 /* 会动的 */
-@keyframes breath{50%{transform:translateY(-2.5px)}}@keyframes nod{50%{transform:translate(-5px,-16px)}}@keyframes dot{40%{opacity:.25;transform:translateY(-4px)}}
+.guest[data-key=xiaobai][data-pose=eat] .tilt{transform:none;animation:munch 1.5s ease-in-out infinite}/* 小白吃东西：头只上下动，不歪脖子 */
+@keyframes munch{0%,100%{transform:translateY(2px)}50%{transform:translateY(7px)}}@keyframes breath{50%{transform:translateY(-2.5px)}}@keyframes nod{50%{transform:translate(-5px,-16px)}}@keyframes dot{40%{opacity:.25;transform:translateY(-4px)}}
 @keyframes steam{0%{opacity:0;translate:0 8px}45%{opacity:.7}100%{opacity:0;translate:0 -14px}}.steam{animation:steam 3.4s ease-in-out infinite}
 @keyframes serve{0%{opacity:0;transform:translateY(190px) scale(1.5)}25%{opacity:1}80%{transform:translateY(-5px) scale(1)}100%{transform:none}}.fresh{animation:serve .85s cubic-bezier(.3,.7,.3,1) both}
 @keyframes paw{0%,72%,100%{transform:none}80%{transform:rotate(-12deg)}90%{transform:rotate(4deg)}}.paw{animation:paw 5s ease-in-out infinite}
