@@ -218,8 +218,8 @@ const PANELS = {
     <div class="page"><h2>${esc(G().name)}的日记</h2>${nights.length ? '' : `<p class="hint">还是空的。刚说的话${ta()}都记得原话；聊得久了，或者打烊以后，才写成日记。标着「旁听」的，是坐在旁边听见的；标着「闲聊」的，是你去后厨时客人自己聊的。</p>`}${recent ? `<p class="hint">最近 ${recent} 个来回，${ta()}记得的是原话，点对话框里的「回看」能看到。超过 5 个来回，最早的就会写进日记；打烊时，剩下的一起写。</p>` : ''}${nights.map(n => `<h3>第 ${n} 晚</h3>` + G().diary.filter(e => e.night === n).map(e => `<p class="ent${hit.has(e.night + e.text) ? ' hit' : ''}"><span>${ear(e)}${esc(e.text)}</span><em>重要 ${e.importance ?? '？'}</em></p>`).join('')).join('')}</div>`);
   },
   trust() {
-    open('trust', `<h2>${esc(G().name)}信你几分</h2><p class="hint">灯笼管的是${ta()}<b>愿意跟你说多少</b>。亮几盏由代码算，看你做过的事：做到${ta()}看重的就加，踩到底线就减。你们见过 ${G().met} 次，现在最多能亮 ${G().ceiling} 盏。每晚打烊以后才会变，一晚最多变一盏。</p>
-    <div class="lv">${[1, 2, 3, 4].map(i => `<div class="${i <= G().trust ? 'on' : ''}${i === G().trust ? ' now' : ''}"><b>第 ${i} 盏</b>${esc(G().levels[i])}</div>`).join('')}</div>
+    open('trust', `<h2>${esc(G().name)}信你几分</h2><p class="hint">灯笼亮得越多，${ta()}<b>愿意跟你说的越多</b>。做到${ta()}看重的事就加，踩到底线就减，每晚打烊后最多变一盏。你们见过 ${G().met} 次，现在最多能亮 ${G().ceiling} 盏。</p>
+    <div class="lv">${[1, 2, 3, 4].map(i => `<div class="${i <= G().trust ? 'on' : ''}${i === G().trust ? ' now' : ''}"><small>第 ${i} 盏${i === G().trust ? '，现在' : ''}</small><b>${esc(G().cards[i][0])}</b><p>${esc(G().cards[i][1])}</p></div>`).join('')}</div>
     <h3>每一晚，你做了什么</h3>${[...G().log].reverse().map(l => `<div class="nt"><p>第 ${l.night} 晚</p><p>${l.信任[0]} 盏 → ${l.信任[1]} 盏</p><div>${l.老板做的事.map(d => `<p class="${d.类别 === '越界' ? 'bad' : 'good'}">${esc(d.对上哪一条 || d.类别)}：${esc(d.事)}</p>`).join('') || `<p>没有${ta()}特别在意的事</p>`}</div></div>`).join('') || `<p class="hint">还没打过烊，${ta()}还没想过你这个人。</p>`}`);
   },
   view() {                               // 每晚只列新想到的；原样留下来的旧看法不重复写，标一句「现在还这么想」
