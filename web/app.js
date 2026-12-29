@@ -170,9 +170,10 @@ const ear = e => e.heard ? '<small class="ear">旁听</small>' : e.with ? '<smal
 const PANELS = {
   diary() {
     const hit = new Set((picked[cur] || []).map(m => m.night + m.text)), nights = [...new Set(G().diary.map(e => e.night))].reverse();
+    const fresh = S.closed ? [] : mine().slice(-5).reverse();
     const now = [...(picked[cur] || [])].sort((a, b) => b.total - a.total);
     open('diary', `<div class="page"><h2>刚才想起来的</h2>${now.length ? `<p class="hint">听见你那句话，${ta()}从 ${G().diary.length} 条日记里想起了这 ${now.length} 条。三样加起来分高的先想起来，满分 3 分。</p>` + now.map((m, i) => `<div class="mem"><div class="top"><span>第 ${m.night} 晚：${esc(m.text)}</span><b>${m.total.toFixed(2)}<small>${i ? `比第一条少 ${(now[0].total - m.total).toFixed(2)}` : '最先想起'}</small></b></div><div class="sum"><i style="width:${m.total / 3 * 100}%"></i></div><div class="bars">${bar('新近', m.recency, '#3d5560')}${bar('重要', m.importance, '#cf5a2e')}${bar('相关', m.relevance, '#d99a2b')}</div></div>`).join('') : `<p class="hint">还没有。跟${ta()}多聊几句，再回来看。</p>`}</div>
-    <div class="page"><h2>${esc(G().name)}的日记</h2>${nights.length ? '' : `<p class="hint">还是空的。刚说的话${ta()}都记得原话；聊得久了，或者打烊以后，才写成日记。标着「旁听」的，是坐在旁边听见的；标着「闲聊」的，是你去后厨时客人自己聊的。</p>`}${nights.map(n => `<h3>第 ${n} 晚</h3>` + G().diary.filter(e => e.night === n).map(e => `<p class="ent${hit.has(e.night + e.text) ? ' hit' : ''}"><span>${ear(e)}${esc(e.text)}</span><em>重要 ${e.importance ?? '？'}</em></p>`).join('')).join('')}</div>`);
+    <div class="page"><h2>${esc(G().name)}的日记</h2>${nights.length ? '' : `<p class="hint">还是空的。刚说的话${ta()}都记得原话；聊得久了，或者打烊以后，才写成日记。标着「旁听」的，是坐在旁边听见的；标着「闲聊」的，是你去后厨时客人自己聊的。</p>`}${fresh.length ? `<h3>还没写进日记</h3><p class="hint">最近 5 个来回，${ta()}还记得原话。再往后聊，或者打烊以后，才写成日记。</p>${fresh.map(t => `<p class="ent"><span>${t.whisper ? '<small class="ear">小声</small>' : ''}你：${esc(t.player)}</span></p>`).join('')}` : ''}${nights.map(n => `<h3>第 ${n} 晚</h3>` + G().diary.filter(e => e.night === n).map(e => `<p class="ent${hit.has(e.night + e.text) ? ' hit' : ''}"><span>${ear(e)}${esc(e.text)}</span><em>重要 ${e.importance ?? '？'}</em></p>`).join('')).join('')}</div>`);
   },
   trust() {
     open('trust', `<h2>${esc(G().name)}信你几分</h2><p class="hint">灯笼管的是${ta()}<b>愿意跟你说多少</b>。亮几盏由代码算，看你做过的事：做到${ta()}看重的就加，踩到底线就减。你们见过 ${G().met} 次，现在最多能亮 ${G().ceiling} 盏。每晚打烊以后才会变，一晚最多变一盏。</p>
@@ -340,6 +341,9 @@ function door() {
     + `<button data-slot="new" ${n ? 'data-sure="0"' : ''}><b>从第一晚开始</b><span>谁都还不认识你</span></button><button data-slot="demo"><b>熟客的第六晚</b><span>演示存档：阿梅认识你五晚了，小白第一次来</span></button>`;
   $('#title').classList.remove('gone'); $('#title').inert = false; $('#corner').hidden = true; $('#away').hidden = true; $('#stage').classList.remove('away');
 }
+// 店里东西的位置、大小、颜色：团团调好的样子，存在 web/look.json
 (async () => {
+  P = await api('look').catch(() => P);
+  for (const k of ['wall', 'wood', 'cloth', 'bright', 'glow']) $('#stage').style.setProperty('--' + k, look(k));
   try { S = await api('state'); S.open ? enter() : door(); } catch (e) { $('#wait').textContent = e.message; }
 })();

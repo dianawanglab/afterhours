@@ -98,7 +98,7 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 | 挂历 | 场景记忆：第几晚、见过几次、桌上有什么 |
 | 「营业中」木牌 | 打烊：写日记、反思，进入下一晚 |
 
-画面全部由 SVG 代码绘制（`web/art.js`）。右上角「调一调」可调整布局和配色，保存在 `web/look.json`。
+画面全部由 SVG 代码绘制（`web/art.js`）。布局和配色的参数在 `web/look.json`。
 
 网页版存档在 `web/saves/`，与终端版的 `saves/` 分开。
 

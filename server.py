@@ -6,7 +6,6 @@
 #   熟客第六晚/   演示用，每次开始都从 web/demo_night5/ 重新拷一份
 #   旧的/         点「从第一晚开始」时，原来的存档会挪到这里，不会删
 import json
-import re
 import shutil
 import sys
 import threading
@@ -22,7 +21,7 @@ from scene import Scene
 PORT = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else 8900
 WEB = Path(__file__).parent / "web"
 MINE, DEMO = WEB / "saves" / "我的小馆", WEB / "saves" / "熟客第六晚"
-LOOK = WEB / "look.json"               # 网页「调一调」存下来的样子
+LOOK = WEB / "look.json"               # 店里东西的位置、大小、颜色
 GUESTS = [amei, xiaobai]             # 全部客人；今晚谁来，每晚开张时由代码排（menu.py 的 who_comes）
 TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png"}
 
@@ -84,17 +83,6 @@ def guest_state(seat):
         "diary": seat.diary.entries, "trust": imp.trust, "ceiling": imp.ceiling(met),
         "levels": guest.TRUST_LEVELS, "log": imp.log, "view": imp.now, "pastViews": imp.history,
     }
-
-
-def save_look(look):
-    """网页「调一调」改过的颜色、大小、位置。只收数字和 #rrggbb，别的一概不要。"""
-    if not isinstance(look, dict) or len(look) > 200 or not all(
-            re.fullmatch(r"[a-z][a-z0-9-]{0,20}(\.[a-z]{1,8})?", k)
-            and (type(v) in (int, float) and abs(v) < 5000 or isinstance(v, str) and re.fullmatch(r"#[0-9a-f]{6}", v))
-            for k, v in look.items()):
-        raise ValueError("这份设定看不懂，没有存")
-    LOOK.write_text(json.dumps(look, ensure_ascii=False, indent=2), encoding="utf-8")
-    return look
 
 
 def after(result, to):
@@ -190,8 +178,6 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 20000)) or b"{}")
             if self.path == "/api/close":
                 return self.close_shop()
-            if self.path == "/api/look":
-                return self.send(save_look(body))
             with lock:
                 self.send(act(self.path, body))
         except KeyError:
