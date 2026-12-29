@@ -11,7 +11,9 @@ const LOOK0 = {
 const BODY0 = { size: 1, y: 0, head: 1, eye: 1, gap: 1, brow: 0, blush: .35, skin: '#f3c9a5', hair: '#3f2c2a', coat: '#b0835a', shirt: '#f3e6cd' };
 let P = {};
 const look = k => P[k] ?? LOOK0[k] ?? (k.endsWith('.s') ? 1 : 0);
-const body = (key, k) => P[`${key}.${k}`] ?? BODY0[k];
+// 每位客人和 BODY0 不一样的默认值；shirt 对小白来说是卫衣
+const BODIES = { xiaobai: { blush: .22, skin: '#f5cfac', hair: '#8f5f3d', coat: '#58747f', shirt: '#ecc97a' } };
+const body = (key, k) => P[`${key}.${k}`] ?? BODIES[key]?.[k] ?? BODY0[k];
 
 const hot = (id, label, x, y, inner) =>
   `<g class="hot" id="${id}" role="button" tabindex="0" aria-label="${label}"><g transform="translate(${x + look(id + '.x')} ${y + look(id + '.y')}) scale(${look(id + '.s')})">${inner}</g></g>`;
@@ -57,10 +59,7 @@ function room() {
     ${lines(9, i => `<circle class="star" cx="${282 + (i * 61) % 205}" cy="${274 + (i * 37) % 84}" r="${1.6 + i % 2}" fill="#fff0c9"/>`)}</g>
   <g fill="none" stroke="#3b2318"><rect x="262" y="256" width="244" height="250" stroke-width="14"/><path d="M384 262v238M268 380h232" stroke-width="8"/></g>
   <rect x="250" y="500" width="268" height="14" rx="3" fill="#8f5d3b"/>
-  <g transform="translate(276 500)">
-    <rect y="-13" width="92" height="13" rx="2" fill="#3d5560"/><rect x="6" y="-25" width="80" height="12" rx="2" fill="#e4d3b0"/><rect x="2" y="-38" width="86" height="13" rx="2" fill="#a8452f"/><path d="M12-13V0M14-38v13" stroke="#f3e6cd" stroke-opacity=".6" stroke-width="3"/>
-    <g transform="translate(46 -38)"><path d="M-3-30L-14-66M1-30L3-70M4-30L17-63" stroke="#c9a062" stroke-width="2.6" stroke-linecap="round"/><path d="M-6-32H6V-24Q16-20 16-10V-3q0 3-3 3H-13q-3 0-3-3V-10Q-16-20-6-24z" fill="#b98a4e"/><path d="M-16-10H16V-3q0 3-3 3H-13q-3 0-3-3z" fill="#8f6233"/><rect x="-9" y="-17" width="18" height="11" fill="#f6ead0"/></g></g>
-  <g transform="translate(446 500)" fill="#c39a6b"><circle cx="-17" cy="-66" r="9"/><circle cx="17" cy="-66" r="9"/><path d="M-20 0Q-26-38 0-40 26-38 20 0z"/><circle cy="-52" r="23"/><ellipse cx="-17" cy="-5" rx="11" ry="8"/><ellipse cx="17" cy="-5" rx="11" ry="8"/><path d="M-19-28q-10 6-9 15M19-28q10 6 9 15" stroke="#b58a5b" stroke-width="9" stroke-linecap="round" fill="none"/><ellipse cy="-45" rx="10" ry="8" fill="#ecd9b6"/><g fill="#3b2219"><circle cx="-9" cy="-56" r="2.6"/><circle cx="9" cy="-56" r="2.6"/><ellipse cy="-48" rx="3.4" ry="2.5"/></g><path d="M-14-31Q0-24 14-31L12-24Q0-18-12-24z" fill="#a8452f"/></g>
+  <g transform="translate(491 226) scale(.9)" fill="#c39a6b"><circle cx="-17" cy="-66" r="9"/><circle cx="17" cy="-66" r="9"/><path d="M-20 0Q-26-38 0-40 26-38 20 0z"/><circle cy="-52" r="23"/><ellipse cx="-17" cy="-5" rx="11" ry="8"/><ellipse cx="17" cy="-5" rx="11" ry="8"/><path d="M-19-28q-10 6-9 15M19-28q10 6 9 15" stroke="#b58a5b" stroke-width="9" stroke-linecap="round" fill="none"/><ellipse cy="-45" rx="10" ry="8" fill="#ecd9b6"/><g fill="#3b2219"><circle cx="-9" cy="-56" r="2.6"/><circle cx="9" cy="-56" r="2.6"/><ellipse cy="-48" rx="3.4" ry="2.5"/></g></g>
   <g><rect x="572" y="262" width="436" height="440" fill="#3b2318"/><rect x="586" y="276" width="408" height="424" fill="#22323a"/>
     <circle cx="640" cy="470" r="26" fill="#ffcf7a" opacity=".28"/><circle cx="940" cy="450" r="34" fill="#e8b06a" opacity=".24"/><circle cx="975" cy="520" r="18" fill="#ffdf9e" opacity=".3"/>
     <path d="M790 276v424M586 520h408" stroke="#3b2318" stroke-width="10"/></g>
@@ -89,6 +88,7 @@ const HAIR = {
 // 右眼：深色瞳孔加一道微微上扬的上眼线。左眼翻过来，眼神光留在同一边
 const EYE = `<ellipse cx="1" cy="1" rx="4.9" ry="6.6" fill="#33201a"/><circle cx="2.8" cy="-1.8" r="1.7" fill="#fff"/><path d="M-9-1Q-3-8 4-7.5 9-7 14-9.5" fill="none" stroke="#2b1a16" stroke-width="2.9" stroke-linecap="round"/>`;
 function guestSVG(g, i) {
+  if (g.key === 'xiaobai') return xiaobaiSVG(g, i);
   const h = HAIR[g.key] || HAIR.amei, b = k => body(g.key, k), e = 20 * b('gap');
   const eyes = (inner) => [-e, e].map(x => `<g transform="translate(${x} -246)">${inner}</g>`).join('');
   return `<g class="guest" data-key="${g.key}" role="button" tabindex="0" aria-label="和${g.name}说话" style="--skin:${b('skin')};--hair:${b('hair')};--coat:${b('coat')};--shirt:${b('shirt')}"><g transform="translate(${SEATS[i]} ${706 + b('y')}) scale(${1.16 * b('size')})">
@@ -112,6 +112,39 @@ function guestSVG(g, i) {
     <g class="arms"><path d="M-130 6C-138-34-122-58-94-54L-30-36V6z" fill="color-mix(in srgb,var(--coat),#fff 7%)"/><path d="M-94-54L-32-36" stroke="color-mix(in srgb,var(--coat),#000 16%)" stroke-width="3" stroke-linecap="round"/><path d="M-46-41L-29-37V5H-46z" fill="var(--shirt)"/><path d="M-32-34C-18-38 6-38 16-28 24-18 18 2 0 4H-32z" fill="var(--skin)"/></g>
     <g class="arm-rest"><path d="M130 6C138-34 122-58 94-54L30-36V6z" fill="color-mix(in srgb,var(--coat),#fff 7%)"/><path d="M94-54L32-36" stroke="color-mix(in srgb,var(--coat),#000 16%)" stroke-width="3" stroke-linecap="round"/><path d="M46-41L29-37V5H46z" fill="var(--shirt)"/><path d="M32-34C18-40-4-36-13-26-22-14-14 4 4 5H32z" fill="color-mix(in srgb,var(--skin),#fff 8%)"/></g>
     <g class="arm-eat"><g stroke="#8a4a30" stroke-width="4.5" stroke-linecap="round"><path d="M66-136L0-104M68-128L3-94"/></g><path d="M130 6C142-40 122-86 90-122L62-102C76-70 72-30 64 6z" fill="color-mix(in srgb,var(--coat),#fff 7%)"/><path d="M96-122L62-98Q46-110 48-126 54-146 74-146 92-144 96-122z" fill="var(--skin)"/></g>
+  </g>
+  <g class="dots" transform="translate(98 -318)"><rect x="-32" y="-17" width="64" height="34" rx="17" fill="#fff6e0"/><circle cx="-14" r="5"/><circle r="5"/><circle cx="14" r="5"/></g></g></g>`;
+}
+// ---- 小白：骨架、动作的名字都和阿梅一样，换了脸、卷发、卫衣加牛仔外套，脖子上挂着耳机 ----
+const CURLS = [[-50, -268, 20], [-47, -297, 22], [-28, -320, 24], [1, -326, 25], [29, -319, 24], [48, -296, 22], [52, -267, 20], [-49, -244, 14], [50, -243, 14]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('');
+const ROUND_EYE = `<ellipse rx="6" ry="7.4" fill="#33201a"/><path d="M-9.5-5Q-1-12 10.5-3" fill="none" stroke="#2b1a16" stroke-width="2.8" stroke-linecap="round"/>`;
+const mix = (c, d, n) => `color-mix(in srgb,${c},${d} ${n}%)`;
+function xiaobaiSVG(g, i) {
+  const b = k => body(g.key, k), e = 21 * b('gap'), edge = mix('var(--coat)', '#000', 20), hood = 'var(--shirt)', fold = mix(hood, '#7a4a20', 26);
+  const headed = inner => `<g class="tilt"><g transform="rotate(-3 0 -200) translate(0 -200) scale(${b('head')}) translate(0 200)">${inner}</g></g>`;
+  const sleeve = s => `<path d="M${s * 130} 6C${s * 138}-34 ${s * 122}-58 ${s * 94}-54L${s * 30}-36V6z" fill="${mix('var(--coat)', '#fff', 8)}"/><path d="M${s * 94}-54L${s * 32}-36" stroke="${edge}" stroke-width="3" stroke-linecap="round"/><path d="M${s * 48}-42L${s * 28}-37V5H${s * 48}z" fill="${hood}"/>`;
+  return `<g class="guest" data-key="${g.key}" role="button" tabindex="0" aria-label="和${g.name}说话" style="--skin:${b('skin')};--hair:${b('hair')};--coat:${b('coat')};--shirt:${b('shirt')}"><g transform="translate(${SEATS[i]} ${706 + b('y')}) scale(${1.16 * b('size')})">
+  <g class="sway">
+    ${headed(`<g fill="var(--hair)">${CURLS}</g>`)}
+    <path d="M-60-168C-70-208-36-222 0-222S70-208 60-168z" fill="${fold}"/>
+    <path d="M-17-222h34v56H-17z" fill="${mix('var(--skin)', '#a5562f', 24)}"/>
+    <path d="M-30-186C-66-176-98-166-110-122-122-78-131-34-129 4H129C131-34 122-78 110-122 98-166 66-176 30-186Q0-160-30-186z" fill="${hood}"/>
+    <path d="M-46-184C-76-174-102-164-113-122-125-78-133-34-131 4H-46Q-34-90-46-184zM46-184C76-174 102-164 113-122 125-78 133-34 131 4H46Q34-90 46-184z" fill="var(--coat)"/><path d="M-46-180Q-35-90-46 0M46-180Q35-90 46 0" stroke="${edge}" stroke-width="2.6" fill="none"/>
+    <path d="M-33-193C-56-188-62-168-46-154-31-142-13-140 0-128 13-140 31-142 46-154 62-168 56-188 33-193 28-174 13-162 0-158-13-162-28-174-33-193z" fill="${mix(hood, '#fff', 16)}" stroke="${fold}" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M-13-141Q-17-120-13-98M13-141Q17-122 14-106" stroke="#fff6e0" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+    <path d="M-47-164C-62-198-44-216 0-216S62-198 47-164" fill="none" stroke="#c9c4ba" stroke-width="9"/><path d="M-47-164C-62-198-44-216 0-216S62-198 47-164" fill="none" stroke="#fbf9f4" stroke-width="5.5"/>
+    ${[-1, 1].map(s => `<g transform="translate(${s * 45} -157) rotate(${s * -22})"><rect x="-10" y="-17" width="20" height="34" rx="10" fill="#fbf9f4" stroke="#c9c4ba" stroke-width="2"/><path d="M${s * -4}-10V10" stroke="#ddd8cd" stroke-width="3" stroke-linecap="round"/></g>`).join('')}
+    ${headed(`<g fill="var(--skin)"><ellipse cx="-49" cy="-246" rx="8" ry="11"/><ellipse cx="49" cy="-246" rx="8" ry="11"/><path d="M-49-264C-49-306-28-324 0-324S49-306 49-264C50-232 34-207 13-194Q0-188-13-194C-34-207-50-232-49-264z"/></g>
+      <path d="M1-236q4 7-2 9" fill="none" stroke="${mix('var(--skin)', '#a5562f', 40)}" stroke-width="2.2" stroke-linecap="round"/>
+      <g fill="#e27d62" opacity="${b('blush')}"><ellipse cx="-32" cy="-226" rx="11" ry="6"/><ellipse cx="32" cy="-226" rx="11" ry="6"/></g>
+      <g class="open">${[-1, 1].map(s => `<g transform="translate(${s * e} -245) scale(${b('eye')})"><g transform="scale(${s} 1)">${ROUND_EYE}</g><circle cx="2.2" cy="-2.6" r="2.1" fill="#fff"/></g>`).join('')}</g>
+      <g class="brow" fill="none" stroke="${mix('var(--hair)', '#3a2018', 25)}" stroke-width="4" stroke-linecap="round" transform="translate(0 ${b('brow')})"><path d="M${-e - 13}-264Q${-e - 3}-273 ${-e + 8}-270M${e - 8}-270Q${e + 3}-273 ${e + 13}-264"/></g>
+      <g class="shut" fill="none" stroke="#3a2826" stroke-width="3.2" stroke-linecap="round">${[-e, e].map(x => `<path transform="translate(${x} -245)" d="M-8 2Q0-6 8 2"/>`).join('')}</g>
+      <g class="smile"><path d="M-12-217Q0-213 12-217Q10-202 0-202T-12-217z" fill="#a5513f" stroke="#a5513f" stroke-width="2" stroke-linejoin="round"/><path d="M5-215.4L10-216 8-210z" fill="#fff"/></g><ellipse class="speak" cy="-210" rx="7.5" ry="6.5" fill="#a5513f"/>
+      <path fill="var(--hair)" d="M-53-258C-64-312-34-342 0-342S64-312 53-258C54-272 49-281 41-287 35-272 21-271 14-284 6-270-9-271-15-284-22-271-37-272-42-287-49-281-54-272-53-258z"/>`)}
+    <g class="arms">${sleeve(-1)}<path d="M-32-34C-18-39 6-39 16-28 24-18 18 2 0 4H-32z" fill="var(--skin)"/></g>
+    <g class="arm-rest">${sleeve(1)}<path d="M32-34C18-40-4-36-13-26-22-14-14 4 4 5H32z" fill="${mix('var(--skin)', '#fff', 8)}"/></g>
+    <g class="arm-eat"><g stroke="#8a4a30" stroke-width="4.5" stroke-linecap="round"><path d="M66-136L0-104M68-128L3-94"/></g><path d="M130 6C142-40 122-86 90-122L62-102C76-70 72-30 64 6z" fill="${mix('var(--coat)', '#fff', 8)}"/><path d="M96-122L62-98Q46-110 48-126 54-146 74-146 92-144 96-122z" fill="var(--skin)"/></g>
   </g>
   <g class="dots" transform="translate(98 -318)"><rect x="-32" y="-17" width="64" height="34" rx="17" fill="#fff6e0"/><circle cx="-14" r="5"/><circle r="5"/><circle cx="14" r="5"/></g></g></g>`;
 }
