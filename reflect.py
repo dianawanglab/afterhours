@@ -19,16 +19,15 @@
 # 12 月 28 日改（团团发现看法一直在重复「老板实在」，也看不出和信任有什么区别）：
 #   - 看法只写「老板是个什么样的人」和「我心里的感觉」；「愿意说多少自己的事」归信任（TRUST_LEVELS），这里不再写。
 #   - 每句说一个不同的方面，以前有的评价不换个说法重写。
+# 12 月 29 日改：旧看法一条一条过，最多留 6 句，不再每晚整页重写（views.py，和「我眼里的他／她」共用）。信任的算法没有变。
 # 以后再做：反思叠反思、改写人设、计划。
 
 import json
 import re
 
 from diary import SAVE_DIR
+import views
 from llm import chat
-from retrieval import score_all
-
-PAST_K = 6    # 往回看：从以前的日记里挑几条
 
 # 信任四档每个角色不一样，写在 npcs/ 里的 TRUST_LEVELS（12 月 21 日起，不再有通用的那份）。
 
@@ -36,10 +35,12 @@ REFLECTOR = """你是{name}。{about}
 今晚在深夜小馆吃完饭，打烊了。睡前，你回想一下这家店的新老板。
 
 下面给你：你见过老板几次、你以前对老板的看法、以前的几条日记、今晚的日记（每条前面有编号）。
-写出你现在对老板的看法，两到三句，用「我」写，像你自己心里想的、不会当面说出口的。写这两样：
+想一想你现在对老板的看法，用「我」写，像你自己心里想的、不会当面说出口的。写这两样：
 - 你从老板说的、做的里，看出老板是个什么样的人：性格、在乎什么、怕什么；
 - 老板的哪件事让你心里有什么感觉，或者让你想到了自己的什么。
 不用写你们熟不熟、愿意说多少自己的事，那个另外算。
+
+{views}
 
 另外，挑出老板今晚做的事，只挑下面两种，没有就不写：
 - 回应得好：老板做了一件你看重的事。你看重的是：
@@ -53,14 +54,12 @@ REFLECTOR = """你是{name}。{about}
 老板的好意（请客、送东西、想多给你点什么）不算越界，你推掉就行；你推掉以后老板还硬塞，才算。老板只是和你意见不一样，也不算越界。
 
 规则：
-- 每句都要有根据：写出根据哪几条日记的编号。新写的看法和老板做的事，根据里至少要有一条今晚的日记；以前的日记可以一起当根据。
+- 每句都要有根据：写出根据哪几条日记的编号。改过的、新写的看法和老板做的事，根据里至少要有一条今晚的日记；以前的日记可以一起当根据。
 - 老板做的事只算今晚发生的。今晚的日记里你想起了以前的事，那是以前的，不要再算一次。
-- 从以前的看法里原样留下来的一句，一字不改照抄，根据写「以前」。
-- 看法是在以前的看法上慢慢改的。今晚没发生让你改变看法的事，就留着原来的。人熟起来要靠一晚一晚的事，不会一晚上就变得很熟。
-- 每一句说一个不同的方面。以前的看法里已经有的评价，不要换个说法再写一遍：还这么想，就原样留下那一句；今晚看到了老板新的一面，就写新的那一面。
+- 人熟起来要靠一晚一晚的事，不会一晚上就变得很熟。
 - 只写日记里有根据的，不要凭空想老板的事。
 - 提到老板就写「老板」，不要用「他」「她」。
-只回一段 JSON：{{"看法": [{{"一句": "……", "根据": [编号] 或 "以前"}}],
+只回一段 JSON：{{{shape},
 "老板做的事": [{{"事": "……", "类别": "回应得好/越界", "对上哪一条": "回应得好写你看重的那一条的名字，越界不用写", "根据": [编号]}}]}}"""
 
 
@@ -95,28 +94,15 @@ class Impression:
             return max(1, sum(times_met >= need for need in pace))
         return min(4, 1 + (times_met - 1) // pace)
 
-    def recall_past(self, night, entries, vectors, tonight):
-        """往回看：用第 3 层的检索，拿今晚每条日记去找以前最相关的，合起来挑总分最高的 PAST_K 条。"""
-        past = [i for i, e in enumerate(entries) if e["night"] < night]
-        if not past or not vectors or len(vectors) != len(entries):
-            return {}
-        best = {}                               # 编号 → 拿今晚哪条去找时得到的最高总分
-        for t in tonight:
-            scored = score_all([entries[i] for i in past], [vectors[i] for i in past], vectors[t], night)
-            for s in scored:
-                i = next(j for j in past if entries[j] is s["entry"])
-                best[i] = max(best.get(i, 0), s["total"])
-        chosen = sorted(sorted(best, key=best.get, reverse=True)[:PAST_K])
-        return {i: entries[i] for i in chosen}
-
     def reflect(self, night, entries, times_met, vectors=None):
         """打烊后反思一次。entries 是整本日记，vectors 是它们的向量（有就往回看）。返回 (新看法, 被代码丢掉的, 信任的变化)。"""
         tonight = {i: e for i, e in enumerate(entries) if e["night"] == night}
         if not tonight:
             return None, [], None
-        past = self.recall_past(night, entries, vectors, tonight)
+        past = views.look_back(night, entries, vectors, tonight)
+        old = self.now["看法"] if self.now else []
         user = (f"你见过新老板 {times_met} 次。\n\n【你以前对老板的看法】\n"
-                + ("\n".join(f"- {item['一句']}" for item in self.now["看法"]) if self.now else "（还没有，今晚之前没想过。）")
+                + views.listed(old)
                 + "\n\n【以前的几条日记（只能当根据，不是今晚的事）】\n"
                 + ("\n".join(f"{i}：第 {e['night']} 晚，{e['text']}" for i, e in past.items()) if past else "（没有）")
                 + "\n\n【今晚的日记】\n" + "\n".join(f"{i}：{'（旁听）' if e.get('heard') else '（老板不在场）' if e.get('with') else ''}{e['text']}" for i, e in tonight.items()))
@@ -126,42 +112,31 @@ class Impression:
         if any(e.get("with") for e in tonight.values()):
             user += ("\n\n标着（老板不在场）的，是老板去后厨时你和别的客人聊的。里面说到老板的，可以当根据；"
                      "别的客人对你说的、做的，都不算老板做的事。")
-        known = set(tonight) | set(past)
-        old_lines = {item["一句"] for item in self.now["看法"]} if self.now else set()
+        known = {**past, **tonight}
         system = REFLECTOR.format(name=self.guest.NAME, about=self.guest.ABOUT, lines=self.guest.LINES,
-                                  values=self.guest.VALUES,
+                                  values=self.guest.VALUES, views=views.rules("老板", old), shape=views.SHAPE,
                                   from_past="」「".join(sorted(getattr(self.guest, "VALUES_FROM_PAST", set()))) or "（没有）")
         for _ in range(2):
             answer = chat([{"role": "system", "content": system}, {"role": "user", "content": user}],
                           temperature=0.4, max_tokens=12000, who="反思")   # 它会先想很久，想的也算额度。12-28 好老板测试里 6000 还是用光了 3 次，有一晚因此没反思成，所以放宽到 12000
             found = re.search(r"\{.*\}", answer or "", re.S)
             try:
-                items = json.loads(found.group())["看法"] if found else None
-            except (json.JSONDecodeError, KeyError, TypeError):
-                items = None
-            if items:
-                deeds = json.loads(found.group()).get("老板做的事") or []
+                data = json.loads(found.group()) if found else None
+            except json.JSONDecodeError:
+                data = None
+            if views.understood(data):
+                deeds = data.get("老板做的事") or []
                 break
         else:
             return None, [], None
 
-        kept, dropped = [], []
-        for item in items:                     # 代码检查根据：编号必须是给过她的日记，而且至少一条是今晚的
-            basis = item.get("根据")
-            if isinstance(basis, list):
-                basis = [int(b) for b in basis if str(b).strip().isdigit()]
-            if basis == "以前" and item.get("一句") in old_lines:   # 写「以前」的，必须是原样留下的旧看法
-                kept.append({"一句": item.get("一句", ""), "根据": "以前"})
-            elif isinstance(basis, list) and basis and all(b in known for b in basis) and any(b in tonight for b in basis):
-                kept.append({"一句": item.get("一句", ""), "根据": basis})
-            else:
-                dropped.append(item)
+        kept, changes, dropped = views.update(self.now, data, known, tonight, night)     # 代码检查根据，一条一条更新
         valued = {line[2:].split("：")[0].strip() for line in self.guest.VALUES.splitlines() if "：" in line}
         from_past = getattr(self.guest, "VALUES_FROM_PAST", set())   # 这几条讲的是「以前的事」，根据里要有以前的日记
         good = bad = 0                         # 老板做的事：根据对得上的才算；回应得好还要对得上她看重的某一条
         checked = []
         for deed in deeds if isinstance(deeds, list) else []:
-            basis = [int(b) for b in deed.get("根据") or [] if str(b).strip().isdigit()] if isinstance(deed.get("根据"), list) else []
+            basis = views.numbers(deed.get("根据"))
             if basis and all(b in known for b in basis) and any(b in tonight for b in basis) \
                     and (deed.get("类别") == "越界"
                          or (deed.get("类别") == "回应得好"
@@ -182,11 +157,11 @@ class Impression:
         self.trust = min(self.trust, max(before, self.ceiling(times_met)))   # 不会因为上限往下拽
         change = {"信任": [before, self.trust], "上限": self.ceiling(times_met), "老板做的事": checked}
         self.log.append({"night": night, **change})
-        if not kept:                           # 一句有根据的看法都没有：保持原来的看法，信任照样按老板做的事算
+        if not kept:                           # 以前没想过，今晚也没有一句有根据的：信任照样按老板做的事算
             self.save()
             return None, dropped, change
         if self.now:
             self.history.append(self.now)
-        self.now = {"night": night, "看法": kept}
+        self.now = {"night": night, "看法": kept, "变化": changes}
         self.save()
         return self.now, dropped, change

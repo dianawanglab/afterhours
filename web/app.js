@@ -203,6 +203,12 @@ function shut() { if (locked()) return; $('#panel').hidden = true; $('#panel').i
 
 const bar = (name, v, color) => `<span>${name} ${v.toFixed(2)}<i><b style="width:${Math.min(100, v * 100)}%;background:${color}"></b></i></span>`;
 const ear = e => e.heard ? '<small class="ear">旁听</small>' : e.with ? '<small class="ear">闲聊</small>' : '';
+// 一条旧看法后来怎么了：在后面几晚的「变化」里找。12 月 29 日以前的存档没记，就只说后来没再提起
+const fate = (versions, line) => {
+  if (versions.at(-1).看法.some(x => x.一句 === line)) return '现在还这么想';
+  const c = versions.flatMap(v => (v.变化 || []).map(x => ({ ...x, night: v.night }))).find(x => x.原来 === line);
+  return !c ? '后来没再提起' : c.怎么 === '放下了' ? '想起得少了，放下了' : `第 ${c.night} 晚${c.怎么 === '更清楚了' ? '看得更清楚了' : '不这么想了'}：${esc(c.现在)}`;
+};
 const PANELS = {
   diary() {
     const hit = new Set((picked[cur] || []).map(m => m.night + m.text)), nights = [...new Set(G().diary.map(e => e.night))].reverse();
@@ -219,21 +225,21 @@ const PANELS = {
   view() {                               // 每晚只列新想到的；原样留下来的旧看法不重复写，标一句「现在还这么想」
     const why = b => { const l = b.map(i => G().diary[i]).filter(Boolean); return `因为：${l.slice(0, 2).map(e => `第 ${e.night} 晚「${esc(e.text)}」`).join('；')}${l.length > 2 ? `，还有 ${l.length - 2} 条日记` : ''}`; };
     const now = G().view, held = new Set(now?.看法.map(x => x.一句)), nights = now ? [...G().pastViews, now].reverse() : [];
-    open('view', `<h2>${esc(G().name)}没说出口的话</h2><p class="hint">每晚回家路上，${ta()}会回想今晚，琢磨<b>你是个什么样的人</b>，嘴上不会说，被招财猫听见了。每一句都要在日记里找得到根据，找不到的不算。<br><b>亮的</b>是${ta()}现在的看法，跟你说话时会带着；<b>暗的</b>是以前的看法，已经被新的换掉了。</p>${nights.map(v => {
+    open('view', `<h2>${esc(G().name)}没说出口的话</h2><p class="hint">每晚回家路上，${ta()}会回想今晚，琢磨<b>你是个什么样的人</b>，嘴上不会说，被招财猫听见了。每一句都要在日记里找得到根据，找不到的不算。<br><b>亮的</b>是${ta()}现在的看法，跟你说话时会带着；<b>暗的</b>是以前的看法，下面写着后来怎么了。</p>${nights.map(v => {
       const fresh = v.看法.filter(x => Array.isArray(x.根据));
-      return `<h3>第 ${v.night} 晚${fresh.length ? `，${ta()}新想到` : '，没有改主意'}</h3>` + fresh.map(x => `<div class="slip${held.has(x.一句) ? '' : ' old'}"><p>${esc(x.一句)}</p><small>${why(x.根据)}</small>${held.has(x.一句) ? '<small class="held">现在还这么想</small>' : '<small class="held">后来换成了新的想法</small>'}</div>`).join('');
+      return `<h3>第 ${v.night} 晚${fresh.length ? `，${ta()}新想到` : '，没有改主意'}</h3>` + fresh.map(x => `<div class="slip${held.has(x.一句) ? '' : ' old'}"><p>${esc(x.一句)}</p><small>${why(x.根据)}</small><small class="held">${fate([...G().pastViews, now], x.一句)}</small></div>`).join('');
     }).join('') || `<div class="slip"><p>猫还没听见什么。等今晚打了烊，${ta()}回去路上会想想你。</p></div>`}`);
   },
   others() {                             // 客人眼里的另一位客人：最新的在上面，以前的暗一点
     const why = (g, b) => { const l = b.map(i => g.diary[i]).filter(Boolean); return `因为：${l.slice(0, 2).map(e => `第 ${e.night} 晚「${esc(e.text)}」`).join('；')}${l.length > 2 ? `，还有 ${l.length - 2} 条日记` : ''}`; };
     const pages = S.guests.flatMap(g => g.others.map(o => {
       const nights = o.now ? [...o.history, o.now].reverse() : [], held = new Set(o.now?.看法.map(x => x.一句));
-      return `<section><h3>${esc(g.name)}眼里的${esc(o.name)}</h3>${o.now ? `<p class="tie">${esc(o.now.算什么)}</p><p class="hint">一起在店里 ${o.nights} 晚</p>` : `<p class="hint">${o.nights > 1 ? `一起在店里 ${o.nights} 晚，还没想过。` : '今晚第一次在店里碰见，还没想过。'}打烊以后，回家路上才会想。</p>`}${nights.map(v => {
+      return `<section><h3>${esc(g.name)}眼里的${esc(o.name)}</h3>${o.now ? `<p class="tie">${esc(o.now.算什么)}</p><p class="hint">一起在店里 ${o.nights} 晚。愿意聊到：<b>${esc(o.talkNames[o.level])}</b>（第 ${o.level} 档，一共 3 档）</p>` : `<p class="hint">${o.nights > 1 ? `一起在店里 ${o.nights} 晚，还没想过。` : '今晚第一次在店里碰见，还没想过。'}打烊以后，回家路上才会想。</p>`}${nights.map(v => {
         const fresh = v.看法.filter(x => Array.isArray(x.根据));
-        return `<h4>第 ${v.night} 晚${v === o.now ? '' : `，那时算「${esc(v.算什么)}」`}</h4>` + (fresh.map(x => `<div class="slip${held.has(x.一句) ? '' : ' old'}"><p>${esc(x.一句)}</p><small>${why(g, x.根据)}</small><small class="held">${held.has(x.一句) ? '现在还这么想' : '后来换成了新的想法'}</small></div>`).join('') || '<p class="hint">没有新的想法。</p>');
+        return `<h4>第 ${v.night} 晚${v === o.now ? '' : `，那时算「${esc(v.算什么)}」`}</h4>` + (fresh.map(x => `<div class="slip${held.has(x.一句) ? '' : ' old'}"><p>${esc(x.一句)}</p><small>${why(g, x.根据)}</small><small class="held">${fate([...o.history, o.now], x.一句)}</small></div>`).join('') || '<p class="hint">没有新的想法。</p>') + (v.处出来的事 || []).map(d => `<p class="hint">${d.类别 === '走近' ? '走近了一点' : '疏远了一点'}：${esc(d.事)}</p>`).join('') + (v.聊到 && v.聊到 !== v.原来聊到 ? `<p class="hint">愿意聊到：${esc(o.talkNames[v.原来聊到])} → <b>${esc(o.talkNames[v.聊到])}</b></p>` : '');
       }).join('')}</section>`;
     }));
-    open('others', `<h2>他们眼里的对方</h2><p class="hint">每晚回家路上，客人也会想想坐在旁边的那一位。红边的是现在还这么想的，灰边的是后来换掉的想法。标着第几晚，是那晚第一次这么想。</p>${pages.length ? `<div class="two">${pages.join('')}</div>` : '<p class="hint">还没有客人在店里碰见过别人。</p>'}`);
+    open('others', `<h2>他们眼里的对方</h2><p class="hint">每晚回家路上，客人也会想想坐在旁边的那一位。红边的是现在还这么想的，灰边的下面写着后来怎么了。</p>${pages.length ? `<div class="two">${pages.join('')}</div>` : '<p class="hint">还没有客人在店里碰见过别人。</p>'}`);
   },
   scene() {
     const t = G().table.map(d => esc(d.name) + (d.note ? `（${esc(d.note)}）` : '') + (d.done ? '，吃完了' : '')).join('；');
@@ -294,10 +300,10 @@ async function closeShop() {
     if (e.kind === '日记') { $('#pages').insertAdjacentHTML('beforeend', `<li>${S.guests.length > 1 ? esc(S.guests.find(g => g.key === e.who)?.name) + '：' : ''}${esc(e.text)}<em>${e.heard ? '旁听，' : e.with ? '闲聊，' : ''}重要 ${e.importance ?? '？'}</em></li>`); $('.sheet').scrollTop = 1e6; }
     if (e.kind === '反思中') $('#now').textContent = '日记写完了。睡前，又想了想你这个人……（要等一小会儿）';
     if (e.kind === '反思') {
-      const c = e.change, say = e.new?.看法.map(x => `<p>${esc(x.一句)}</p>`).join('') || '<p>今晚没有改主意。</p>';
+      const c = e.change, say = e.new?.看法.filter(x => Array.isArray(x.根据)).map(x => `<p>${esc(x.一句)}</p>`).join('') || '<p>今晚没有改主意。</p>';
       $('#end').insertAdjacentHTML('beforeend', `<h3>${esc(S.guests.find(g => g.key === e.who).name)}心里的话</h3>${say}${c ? `<div class="res"><b>灯笼：${c.信任[0]} 盏 → ${c.信任[1]} 盏</b>${c.老板做的事.map(d => `<p>${esc(d.对上哪一条 || d.类别)}：${esc(d.事)}</p>`).join('')}${c.信任[0] === c.信任[1] && c.信任[1] === c.上限 && c.老板做的事.length ? '<p>见面的次数还不够多，再来几晚才会亮下一盏。</p>' : ''}</div>` : ''}`);
     }
-    if (e.kind === '眼里' && e.new) $('#end').insertAdjacentHTML('beforeend', `<h3>${esc(S.guests.find(g => g.key === e.who).name)}眼里的${esc(S.guests.find(g => g.key === e.about).name)}：${esc(e.new.算什么)}</h3>${e.new.看法.map(x => `<p>${esc(x.一句)}</p>`).join('')}`);
+    if (e.kind === '眼里' && e.new) $('#end').insertAdjacentHTML('beforeend', `<h3>${esc(S.guests.find(g => g.key === e.who).name)}眼里的${esc(S.guests.find(g => g.key === e.about).name)}：${esc(e.new.算什么)}</h3>${e.new.看法.filter(x => Array.isArray(x.根据)).map(x => `<p>${esc(x.一句)}</p>`).join('') || '<p>和以前想的一样。</p>'}`);
     if (e.kind === '出错') toast('没写完：' + e.why);
     if (e.kind === '好了') { gotState = e.state; $('#now').textContent = '今晚的事，都收好了。'; }
   };

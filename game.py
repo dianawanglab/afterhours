@@ -178,12 +178,14 @@ class Shop:
                         + self._aside_text(seat, self.asides[-1]))
         return self.scene.text_for(seat.guest, self.tonight) + (f"\n\n{company}" if company else "")
 
-    def _now(self, seat, whisper=False, said=""):
+    def _now(self, seat, whisper=False, said="", remembered=""):
         """此刻：自己桌上有什么；旁边有别的客人时，再提醒一句这句话是跟谁说的。"""
         names = "、".join(self._call(seat, s) for s in self._others(seat))
         # 今晚有小声说过的事：说大声话时，在最后提醒一次。放在前面她偶尔还是会说漏嘴（12-28 考卷第 ⑬ 题）
-        secret = names and not whisper and any(m["content"].startswith("（小声") for m in seat.memory.messages)
-        hush = f"\n老板小声告诉你的事，这一句{names}听得见，所以那件事一个字都不要提，也不要暗示。" if secret else ""
+        secret = names and not whisper and (any(m["content"].startswith("（小声") for m in seat.memory.messages)
+                                                or "小声" in (remembered or ""))      # 12-29：隔一晚，从日记里想起来的也要提醒
+        hush = (f"\n老板小声告诉你的事，这一句{names}听得见，所以那件事一个字都不要提，也不要暗示，不要让{names}听出你们有事瞒着。"
+                "老板问到了，就自然地说点别的。老板自己已经大声说开的，不算。") if secret else ""
         # 老板提到一个她没听过的名字，而旁边正好坐着叫不出名字的人：提醒她先想到这位（12-28 考卷第 ㉑ 题）
         new = "".join(f"\n老板说的「{s.guest.NAME}」，这个名字你没听过。{self._call(seat, s)}就坐在旁边，你不知道{s.guest.TA}叫什么，多半说的就是{s.guest.TA}："
                       f"先问一句「是旁边这位吗」，再说你知道的。" for s in self._others(seat)
@@ -233,7 +235,7 @@ class Shop:
         try:
             remembered, picked = self._remember(seat, said, self.layer)
             messages = build_messages(guest, memory, self._scene_text(seat, "小声" if whisper else "说话"), remembered,
-                                      now=self._now(seat, whisper, said),
+                                      now=self._now(seat, whisper, said, remembered),
                                       impression=seat.impression.as_text() if seat.impression else None)
             reply = chat(messages)
         except Exception as error:
@@ -389,7 +391,7 @@ class Shop:
                                 impression=seat.impression.as_text() if seat.impression else None)[0]["content"]
         talked = "\n".join(f"{'老板' if m['role'] == 'user' else '你'}：{m['content']}" for m in seat.memory.as_list())
         met = len(self.scene.together(guest, other.guest)) - 1
-        deep = (f"心里最在意的事，对{who}先不说。" if met < 3 else f"心里最在意的事，要你真的觉得{who}靠得住，才会说一点。")
+        depth = seat.regard.talk_text(other.guest, who) if seat.regard else f"你们还不熟，心里最在意的事，对{who}先不说。"
         pace = (f"你们{'以前碰见过 ' + str(met) + ' 次' if met else '是第一次坐在一起'}，这会儿已经说了 {len(said)} 句。"
                 "两个客人搭话，说几句就各吃各的，很平常，谁也不会觉得不礼貌。"
                 f"{ta}的话接完了、你又没有别的真想说的，就选「不说话」或「不想聊了」。不用每句最后都带一个问题。")
@@ -404,7 +406,8 @@ class Shop:
 {pace}
 
 注意：
-- 你们熟不熟，看碰见过几次、以前聊过什么。熟到什么程度，就说到什么程度。你对老板的信任只管老板，不管{who}。{deep}
+- {depth}
+- 这一档说的是你最多愿意说到哪，不是非说不可；没聊到，就不用提。你对老板的信任只管老板，不管{who}。
 - 老板小声告诉过你的事，是只跟你说的，要不要说出去你自己掂量。要是和{who}有关的惊喜，别说破。
 - 【你记得的事】里你们以前已经聊过的，不从头再聊一遍，要提就接着往下说。
 - 不重复已经说过的话，不客套来客套去，不硬找话。话题说完了，换一个真想聊的，或者停下。
@@ -514,7 +517,7 @@ class Shop:
         recent = RecentMemory(max_messages=10)
         for m in before + [{"role": "user", "content": question}]:
             recent.add(m["role"], m["content"])
-        reply = chat(build_messages(guest, recent, scene_text, remembered, now=self._now(seat),
+        reply = chat(build_messages(guest, recent, scene_text, remembered, now=self._now(seat, remembered=remembered),
                                     impression=seat.impression.as_text() if layer >= 4 and seat.impression else None))
         return {"layer": layer, "question": question, "reply": STRAY_TAG.sub("", reply).strip(),
                 "recent": len(recent.as_list()),
@@ -569,7 +572,7 @@ class Shop:
             who = self._call(seat, other)
             try:
                 new, dropped = seat.regard.reflect(other.guest, who, self.scene.night, seat.diary.entries,
-                                                   len(self.scene.together(seat.guest, other.guest)))
+                                                   len(self.scene.together(seat.guest, other.guest)), seat.diary.vectors)
             except Exception as error:                  # 断网：这一页今晚不改，日记和对老板的看法不受影响
                 self.tell(f"（{seat.guest.NAME}眼里的{other.guest.NAME}没写成：{error}）")
                 continue

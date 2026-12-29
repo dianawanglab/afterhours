@@ -17,6 +17,7 @@ import diary                                                 # noqa: E402
 import game                                                  # noqa: E402
 import menu                                                  # noqa: E402
 import reflect                                               # noqa: E402
+import views                                                 # noqa: E402
 import regard                                                # noqa: E402
 import retrieval                                             # noqa: E402
 import scene                                                 # noqa: E402
@@ -162,7 +163,7 @@ def judge_deeds(night, deeds, past=1, guest=amei, trust=1, met=5, entries=None):
     shop([guest])
     imp = reflect.Impression(guest); imp.trust = trust
     entries = entries or [{"night": n, "text": f"第{n}晚的事"} for n in range(1, night + 1)]
-    says["反思"] = json.dumps({"看法": [{"一句": "老板靠谱", "根据": [night - 1]}, {"一句": "没根据", "根据": [99]}], "老板做的事": deeds}, ensure_ascii=False)
+    says["反思"] = json.dumps({"新的": [{"一句": "老板靠谱", "根据": [night - 1]}, {"一句": "没根据", "根据": [99]}], "老板做的事": deeds}, ensure_ascii=False)
     imp.reflect(night, entries, met, fake_embed([e["text"] for e in entries]))
     return imp
 
@@ -202,6 +203,59 @@ def regard_needs_meeting():
     s = shop([amei]); r = regard.Regard(amei)
     assert r.reflect(xiaobai, "小白", 1, [{"night": 1, "text": "吃了面"}], 1) == (None, []), "没碰见也改了对他的看法"
     assert s
+
+
+def think(old, answer, night=5, tonight=5):
+    """拿旧看法和模型的回答，走一遍「一条一条过」。日记第 i 条就是第 i+1 晚。"""
+    now = {"night": night - 1, "看法": [{"一句": t, "根据": "以前", "想起": n, "重要": w} for t, n, w in ((*x, 5)[:3] for x in old)]} if old else None
+    kept, changes, dropped = views.update(now, answer, {i: {"importance": tonight} for i in range(night)}, {night - 1: {}}, night)
+    return [x["一句"] for x in kept], [(c["怎么"], c["原来"]) for c in changes]
+
+
+def views_never_vanish():
+    old = [("甲", 1), ("乙", 2), ("丙", 3), ("丁", 4)]
+    kept, changes = think(old, {"以前的": [{"编号": "b", "现在": "不这么想了", "一句": "乙二", "根据": [4]},
+                                        {"编号": "c", "现在": "不这么想了", "一句": "丙二", "根据": [0]}],
+                               "新的": [{"一句": "戊", "根据": [4]}]})
+    assert kept == ["甲", "乙二", "丙", "丁", "戊"], f"旧看法没有原因就变了：{kept}"
+    assert changes == [("不这么想了", "乙")], "改了哪句没记下来"
+
+
+def views_have_cap():
+    old = [("甲", 1), ("乙", 1, 9), ("丙", 2), ("丁", 3), ("戊", 4), ("己", 4)]
+    kept, changes = think(old, {"以前的": [{"编号": "a", "现在": "还这么想", "一句": "", "根据": [4]}], "新的": [{"一句": f"新{i}", "根据": [4]} for i in range(3)]})
+    assert len(kept) == 6 and "甲" in kept, f"超过 6 句，或者今晚刚想起的也被放下：{kept}"
+    assert "乙" in kept and changes == [("放下了", "丙"), ("放下了", "丁")], f"重要的先被放下了，或者没记下来：{kept} {changes}"
+    kept, changes = think([(t, 4, 6) for t in "甲乙丙丁戊己"], {"新的": [{"一句": "上了热茶", "根据": [4]}]}, tonight=2)
+    assert "上了热茶" not in kept and not changes, "今晚的小事挤掉了更重要的看法"
+
+
+def talk_after(deeds, together=2, level=1, direct=True):
+    shop([amei]); r = regard.Regard(amei)
+    es = [{"night": 1, "text": "小白说爱唱歌", "with": "小白"}, {"night": 2, "text": "小白说欠了债", **({"with": "小白"} if direct else {"heard": "小白"})}]
+    r.pages["xiaobai"] = {"now": {"night": 1, "看法": [{"一句": "小白爱笑", "根据": [0]}], "算什么": "熟客", "聊到": level}, "history": []}
+    says["反思"] = json.dumps({"以前的": [], "新的": [], "算什么": "熟客", "处出来的事": deeds}, ensure_ascii=False)
+    r.reflect(xiaobai, "小白", 2, es, together, fake_embed([e["text"] for e in es]))
+    return r.level(xiaobai)
+
+
+NEAR = {"事": "说了欠债", "类别": "走近", "哪一种": "交底", "根据": [1]}
+
+
+def talk_levels():
+    assert talk_after([NEAR, NEAR]) == 2, "走近了没升，或者一晚升了不止一档"
+    assert talk_after([{**NEAR, "类别": "疏远"}], level=2) == 1, "疏远了没降"
+    assert talk_after([NEAR, {**NEAR, "类别": "疏远"}]) == 1 and talk_after([]) == 1, "没有明确走近，也升了"
+    assert talk_after([NEAR], together=1) == 1, "第一晚就超过了上限"
+    assert talk_after([NEAR], direct=False) == 1, "旁听来的，算成了对方跟她交底"
+    assert talk_after([{**NEAR, "哪一种": "人好"}]) == 1 and talk_after([{**NEAR, "根据": [0]}]) == 1, "说不出是哪一种、没有今晚根据的也算了"
+    assert talk_after([NEAR], level=3) == 3, "已经到的档，被上限往下拽了"
+
+
+def secret_next_night():
+    s = shop(); s.say("柚子雪糕是秘密", "amei", True); s.close()
+    s = shop(fresh=False); s.say("柚子雪糕那件事你怎么看", "amei")
+    assert "不要暗示" in prompt_of("阿梅"), "隔了一晚，想起小声说的事时没有提醒"
 
 
 def speak_once():
@@ -286,6 +340,8 @@ CHECKS = [
     ("信任", "好升一档、坏降一档、每晚最多一档", trust_up_down), ("信任", "见几次定的上限", trust_ceiling),
     ("信任", "没有根据的不收", basis_checked), ("信任", "老板对别人的好，不算对她好", kindness_to_others),
     ("信任", "没碰见，对他的看法不变", regard_needs_meeting),
+    ("看法", "旧看法不会没有原因就消失", views_never_vanish), ("看法", "最多 6 句，重要的不会被小事挤掉", views_have_cap),
+    ("看法", "愿意聊到哪：一晚一档、有上限、要两人自己聊的", talk_levels), ("谁知道什么", "小声说的，隔一晚也提醒别说漏", secret_next_night),
     ("自己做主", "一晚只主动开口一次，旁边听得见", speak_once), ("自己做主", "没选说话，就不替她说", speak_format),
     ("自己做主", "后厨聊天：有上限、能打断、记两本日记", aside_flow), ("自己做主", "每晚谁来", who_comes),
     ("画面", "给代码看的标记不漏出来", tags), ("画面", "网页没有漏出来的 ${}", web_text),
@@ -324,6 +380,11 @@ def broken():
     yield "有菜没标价", menu_ok, patch.object(menu, "PRICES", {})
     yield "不给看价钱", prices_in_prompt, patch.object(scene, "menu_text", lambda t: "面")
     yield "不相关也收看法", basis_checked, patch.object(reflect.Impression, "reflect", (lambda real: lambda self, *a: (real(self, *a), setattr(self, "trust", 2))[0])(I.reflect))
+    yield "看法整页重写", views_never_vanish, patch.object(views, "update", (lambda real: lambda now, *a: real(None, *a))(views.update))
+    yield "看法没有上限", views_have_cap, patch.object(views, "MAX", 99)
+    yield "只放下最久没想起的", views_have_cap, patch.object(views, "DECAY", 0.01)
+    yield "聊到哪没有上限", talk_levels, patch.object(regard.Regard, "ceiling", lambda self, n: 3)
+    yield "隔晚的秘密不提醒", secret_next_night, patch.object(S, "_now", (lambda real: lambda self, seat, w=False, said="", remembered="": real(self, seat, w, said))(S._now))
     yield "没碰见也想他", regard_needs_meeting, patch.object(regard.Regard, "reflect", lambda self, *a: ({}, []))
 
 
