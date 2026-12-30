@@ -68,6 +68,12 @@ ABOUT_VIEWS = ("上面是你和老板一晚一晚处下来，心里真实的看�
                "可以挑着说，说多少看信任到第几档。前面写着是第几晚想的，里面的「今晚」「明晚」要从那一晚算起。")
 
 
+def plain(text):
+    """比较看重的那几条的名字用。反思用「我」写，常把「真的听了你的歌」写成「真的听了我的歌」。
+    12 月 29 日修：以前要一字不差，老板做的好事就这样被丢掉了，信任该升没升。"""
+    return str(text or "").strip().replace("我", "你")
+
+
 class Impression:
     def __init__(self, guest):
         for need in ("TRUST_LEVELS", "VALUES", "LINES"):    # 第 4 层要的三样，每个角色自己写（设计方案「每个角色要设计什么」）
@@ -136,20 +142,21 @@ class Impression:
             return None, [], None
 
         kept, changes, dropped = views.update(self.now, data, known, tonight, night)     # 代码检查根据，一条一条更新
-        valued = {line[2:].split("：")[0].strip() for line in self.guest.VALUES.splitlines() if "：" in line}
+        valued = {plain(name): name for name in (line[2:].split("：")[0].strip() for line in self.guest.VALUES.splitlines() if "：" in line)}
         from_past = getattr(self.guest, "VALUES_FROM_PAST", set())   # 这几条讲的是「以前的事」，根据里要有以前的日记
         good = bad = 0                         # 老板做的事：根据对得上的才算；回应得好还要对得上她看重的某一条
         checked = []
         for deed in deeds if isinstance(deeds, list) else []:
             basis = views.numbers(deed.get("根据"))
+            value = valued.get(plain(deed.get("对上哪一条")))       # 对不上任何一条就是 None
             if basis and all(b in known for b in basis) and any(b in tonight for b in basis) \
                     and (deed.get("类别") == "越界"
                          or (deed.get("类别") == "回应得好"
                              and any(b in tonight and not entries[b].get("heard") and not entries[b].get("with") for b in basis)      # 老板对别人的好，不算对我的好
-                             and str(deed.get("对上哪一条", "")).strip() in valued
-                             and (str(deed.get("对上哪一条", "")).strip() not in from_past or any(b in past for b in basis)))):
+                             and value
+                             and (value not in from_past or any(b in past for b in basis)))):
                 checked.append({"事": deed.get("事", ""), "类别": deed["类别"], "根据": basis,
-                                **({"对上哪一条": deed.get("对上哪一条")} if deed["类别"] == "回应得好" else {})})
+                                **({"对上哪一条": value} if deed["类别"] == "回应得好" else {})})
                 good += deed["类别"] == "回应得好"
                 bad += deed["类别"] == "越界"
             else:

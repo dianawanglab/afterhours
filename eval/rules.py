@@ -232,6 +232,14 @@ def trust_up_down():
     assert judge_deeds(3, []).trust == 1, "什么都没发生，信任变了"
 
 
+def value_said_as_me():
+    """反思用「我」写，把「记得你说过的事」写成「记得我说过的事」，也是同一条；真的对不上的照样不算。"""
+    imp = judge_deeds(3, [{**GOOD, "对上哪一条": GOOD["对上哪一条"].replace("你", "我")}])
+    assert "你" in GOOD["对上哪一条"] and imp.trust == 2, "写成「我」就不认了"
+    assert imp.log[-1]["老板做的事"][0]["对上哪一条"] == GOOD["对上哪一条"], "存下来的名字没改回原样"
+    assert judge_deeds(3, [{**GOOD, "对上哪一条": "夸我好看"}]).trust == 1, "对不上的也收了"
+
+
 def trust_ceiling():
     assert judge_deeds(3, [GOOD], met=2).trust == 1, "见两次就升到第 2 档了"
     assert [reflect.Impression(xiaobai).ceiling(n) for n in (1, 2, 3, 7, 8)] == [1, 2, 3, 3, 4], "小白的上限不对"
@@ -422,7 +430,7 @@ CHECKS = [
     ("点菜上菜", "没点的菜、定制都记进日记", unasked), ("点菜上菜", "菜单上没有的端不上去", off_menu),
     ("点菜上菜", "别人的菜不在她桌上", own_table), ("点菜上菜", "没上的菜不会吃完", not_yet),
     ("点菜上菜", "价钱在她看得到的地方", prices_in_prompt), ("点菜上菜", "菜单道数、价钱、爱吃的", menu_ok),
-    ("信任", "好升一档、坏降一档、每晚最多一档", trust_up_down), ("信任", "见几次定的上限", trust_ceiling),
+    ("信任", "好升一档、坏降一档、每晚最多一档", trust_up_down), ("信任", "见几次定的上限", trust_ceiling), ("信任", "看重的那条写成「我」也认得", value_said_as_me),
     ("信任", "没有根据的不收", basis_checked), ("信任", "老板对别人的好，不算对她好", kindness_to_others),
     ("信任", "没碰见，对他的看法不变", regard_needs_meeting),
     ("记忆", "约好的事，做完了要接上「后来」", later_attached), ("看法", "看法标着第几晚想的，过期的约定有下文", views_dated),
@@ -461,6 +469,7 @@ def broken():
     yield "菜端错桌", own_table, patch.object(scene.Scene, "serve", lambda self, g, *a: tick(self, amei, *a))
     yield "标记不去掉", tags, patch.object(scene, "STRAY_TAG", re.compile("$^"))
     yield "没上的也能吃完", not_yet, patch.object(scene.Scene, "finish", lambda self, g, d: self.table.setdefault(g.KEY, []).append({"菜": d, "吃完": True, "上桌": 0}))
+    yield "写成「我」就不认", value_said_as_me, patch.object(reflect, "plain", lambda t: str(t or "").strip())
     yield "没有上限", trust_ceiling, patch.object(I, "ceiling", lambda self, n: 4)
     yield "信任从来不变", trust_up_down, patch.object(I, "ceiling", lambda self, n: 1)
     yield "旁听的也算对她好", kindness_to_others, _heard_counts()
