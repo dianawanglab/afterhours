@@ -205,21 +205,12 @@ const calendar = (n) => hot('h-scene', `挂历：第 ${n} 晚`, 46, 268, `<rect 
   <path d="M12 62V46L20 36H46L54 46V52L62 42H92L100 52V44L106 36H128V62z" fill="#3d5560"/><g fill="#f0c878"><rect x="28" y="48" width="9" height="8"/><rect x="72" y="50" width="9" height="8"/><rect x="112" y="46" width="9" height="8"/></g>
   <text x="70" y="${n > 10 ? 114 : 121}" font-size="${n > 20 ? 34 : n > 10 ? 46 : 62}" fill="#3f2419">${cn(n)}</text><text x="70" y="147" font-size="21" fill="#8a5a41">第${cn(n)}晚</text>`);
 
-// 线装的日记本：蓝布封面、白题签、右边缝线
-const book = () => hot('h-diary', '日记本：客人记得的事', 22, 640, `<rect x="-8" y="-24" width="246" height="140" fill="transparent"/><ellipse cx="112" cy="94" rx="124" ry="11" fill="#6b3c1f" opacity=".4"/>
-<path d="M0 72q0 18 10 20h188q6 0 8-5l30-71-4-16z" fill="#2f434c"/><path d="M8 72q-2 13 6 14h186l31-72-3-10z" fill="#f3e6cd"/><path d="M10 79h190l30-70" stroke="#cdb488" stroke-width="1.6" fill="none"/>
-<path d="M150 84l6 24 7-7 9 5-6-24z" fill="#a8452f"/>
-<g transform="matrix(1 0 -.42 1 34 -8)"><rect width="200" height="82" rx="9" fill="#3d5560"/><path d="M9 0H24V82H9Q0 82 0 73V9Q0 0 9 0z" fill="#2f434c"/><rect x="168" width="8" height="82" fill="#d6a243"/>
-<g transform="translate(131 58) rotate(12) scale(.85)" fill="#d6a243"><path d="M0 0Q-22-8-24-28-12-37 0-28 12-37 24-28 22-8 0 0z"/><path d="M0 0q2 9 9 14" stroke="#d6a243" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M0-4V-26M-2-5L-14-26M2-5L14-26" stroke="#a97a2c" stroke-width="1.3"/></g><text x="66" y="54" font-size="38" fill="#f6ead0">日记</text></g>
-<g transform="translate(34 102) rotate(-4)"><rect width="104" height="8" rx="4" fill="#2a2320"/><path d="M0 0l-15 4 15 4z" fill="#d6a243"/><rect x="66" width="5" height="8" fill="#d6a243"/></g></g></svg><figcaption>A 布面手账，银杏刺绣</figcaption></figure>
-<figure style="border:0"><svg viewBox="-30 -60 300 200"><rect x="-30" y="16" width="300" height="130" fill="#c08a52"/><g>
-<ellipse cx="116" cy="92" rx="130" ry="11" fill="#6b3c1f" opacity=".4"/>
-<path d="M-6 78L34-8Q78-20 122 0 170-20 214-8L238 78Q176 66 118 88 58 66-6 78z" fill="#3d5560"/>
-<path d="M4 70L40-12Q82-22 122-3L118 80Q62 58 4 70z" fill="#fbf1da"/><path d="M228 70L206-12Q166-22 122-3L118 80Q172 58 228 70z" fill="#f3e4c4"/><path d="M122-3L118 80Q100 70 84 67L98-13z" fill="#d9c398" opacity=".55"/>
-<g stroke="#8a7355" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M50 8q26-5 50 4M44 21q28-5 54 4M38 34q28-5 58 4M32 47q22-4 40 0"/><path d="M140 38q30-10 62-6M140 51q32-10 66-6"/></g>
-<g transform="translate(172 24) rotate(14)" fill="#d6a243"><path d="M0 0Q-18-7-20-23-10-30 0-23 10-30 20-23 18-7 0 0z"/><path d="M0 0q2 7 7 10" stroke="#d6a243" stroke-width="2.2" fill="none"/></g>
-<path d="M120-2l-3 82 5 24 6-8 7 6-7-24z" fill="#a8452f"/>
-<g transform="translate(150 74) rotate(-24)"><rect width="96" height="8" rx="4" fill="#2a2320"/><path d="M0 0l-15 4 15 4z" fill="#d6a243"/><rect x="60" width="5" height="8" fill="#d6a243"/></g>`);
+// 日记本：方形的薄手账，立在小木架上。蓝布封面和点开后的内页边框是同一个颜色
+const book = () => hot('h-diary', '日记本：客人记得的事', 22, 640, `<rect x="-4" y="-72" width="196" height="184" fill="transparent"/><ellipse cx="94" cy="94" rx="96" ry="9" fill="#6b3c1f" opacity=".4"/>
+<path d="M44 78l-8 16h12l6-16zM138 78l8 16h-12l-6-16z" fill="#5f3520"/>
+<path d="M165-54q5 1 5 6V72q0 6-5 8z" fill="#2f434c"/><path d="M165-50h2.6V76H165z" fill="#f3e6cd"/>
+<clipPath id="bk"><rect x="20" y="-62" width="146" height="146" rx="6"/></clipPath><rect x="20" y="-62" width="146" height="146" rx="6" fill="#3d5560"/><g clip-path="url(#bk)"><text x="88" y="8" font-size="40" fill="#fbf1da" style="font-family:var(--kai);letter-spacing:.12em" >日记</text><text x="88" y="34" font-size="12" fill="#d9cfb4" style="font-family:var(--kai);letter-spacing:.12em" >After Hours</text><path d="M31-62V84" stroke="#000" stroke-opacity=".14" stroke-width="2"/><path d="M20-62h146v2.5H20z" fill="#fff" opacity=".16"/></g><rect x="143" y="-62" width="7" height="146" fill="#f3e8d2"/><g transform="translate(175 -48)"><rect x="-4.5" width="9" height="112" rx="4.5" fill="#dfa943"/><path d="M-4.5 110L0 125l4.5-15z" fill="#4a3226"/><rect x="-4.5" y="14" width="9" height="4" fill="#8a6a35"/></g>
+<rect x="24" y="78" width="140" height="10" rx="3" fill="#8f5a35"/><rect x="24" y="78" width="140" height="3" rx="1.5" fill="#b87843"/>`);
 
 const JARS = [['盐', '#f3ede0', '#8b9a94'], ['糖', '#d9a35c', '#a8643a'], ['酱油', '#40201a', '#a8371f'], ['辣', '#c0402a', '#6e2015']];
 const jar = ([t, c, cap], i) => `<g transform="translate(${i * 62} 0)">${i === 2
