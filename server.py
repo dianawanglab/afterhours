@@ -19,6 +19,7 @@ import game
 from llm import chat
 from menu import PRICES, who_comes
 from npcs import amei, xiaobai
+from retrieval import recency_of
 from scene import Scene
 
 PORT = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else 8900
@@ -123,7 +124,8 @@ def guest_state(seat):
         "key": guest.KEY, "name": guest.NAME, "ta": guest.TA, "seat": guest.SEAT, "opening": guest.OPENING, "met": met,
         "wanted": [d for d in shop.wanted(seat) if d not in scene.table_of(guest)],
         "table": [{"name": d["菜"], "done": d["吃完"], "note": d.get("备注", "")} for d in scene.table.get(guest.KEY, [])],
-        "diary": seat.diary.entries, "trust": imp.trust, "ceiling": imp.ceiling(met),
+        "diary": [{**e, "clear": round(recency_of(e, scene.night), 2)} for e in seat.diary.entries],   # clear：还剩多清楚，日记本照它调墨水深浅
+        "trust": imp.trust, "ceiling": imp.ceiling(met),
         "cards": guest.TRUST_CARDS, "log": imp.log, "view": imp.now, "pastViews": imp.history,
         "others": [{"key": o.KEY, "name": o.NAME, "ta": o.TA, "nights": len(scene.together(guest, o)),
                     "level": seat.regard.level(o), "talkNames": {n: card[0] for n, card in guest.TRUST_CARDS.items()},
