@@ -1,12 +1,13 @@
 # 第 3 层记忆：检索三件套。日记本可以无限长，每次只挑最该想起的几条发给模型。
 # 每条日记打三个分，都在 0～1 之间，加起来就是总分：
-#   新近度：越近越高。今晚 = 1，每隔一晚乘一次 DECAY。
+#   新近度：越近越高。今晚 = 1，每隔一晚淡一点；重要的事淡得慢（第 5 层：遗忘，12 月 29 日加）。
 #   重要度：记录员打的 1～10 分，除以 10。
 #   相关度：和老板刚说的话意思有多像。过了门槛才算，过得越多分越高。
 # 参数都在下面，试玩后可以直接改数字（设计方案「第 3 层」一节写了为什么这么定）。
 import math
 
-DECAY = 0.9              # 衰减率：半衰期大约 6～7 晚
+DECAY = 0.9              # 衰减率：普通的事（重要度 1～5 分）每晚乘 0.9，半衰期（淡到一半）大约 6～7 晚
+SLOWER = 1.25            # 重要度从 5 分往上，每高 1 分，半衰期变成 1.25 倍。写成 1 就是以前的「大事小事一样快」
 RELEVANCE_FLOOR = 0.3    # 相关度门槛：余弦相似度低于它，就当「不相关」
 TOP_K = 8                # 每次挑几条发给模型
 LATER_FLOOR = 0.75       # 两条日记像到这个程度，就当成同一件事的「后来」
@@ -19,13 +20,21 @@ def cosine(a, b):
     return dot / math.sqrt(sum(x * x for x in a) * sum(y * y for y in b))
 
 
+def recency_of(entry, night):
+    """这条日记今晚还剩多清楚（0～1）。重要度本身不变，只决定淡得多快；日记也不会被删掉。
+    每个角色共用一条公式：重要度是站在各自的角度打的，所以同一件事，在乎的人自然忘得慢。
+    小事没有调得更快：试过，小事本来重要度就低，再淡得快等于罚两遍，问「你在这儿吃过什么」反而想不起来。"""
+    speed = SLOWER ** -max(0, (entry.get("importance") or 5) - 5)      # 5 分以下 = 1 倍速；8 分约 0.5 倍；10 分约 0.33 倍
+    return DECAY ** ((night - entry["night"]) * speed)
+
+
 def score_all(entries, vectors, query_vector, night):
     """给每条日记打三个分。返回一串小字典，按总分从高到低排好。"""
     raw = [cosine(query_vector, v) for v in vectors]
     best = max(raw, default=0)
     scored = []
     for entry, similarity in zip(entries, raw):
-        recency = DECAY ** (night - entry["night"])
+        recency = recency_of(entry, night)
         importance = (entry.get("importance") or 5) / 10       # 没打上分的，当成中间的 5 分
         if best > RELEVANCE_FLOOR and similarity > RELEVANCE_FLOOR:
             relevance = (similarity - RELEVANCE_FLOOR) / (best - RELEVANCE_FLOOR)

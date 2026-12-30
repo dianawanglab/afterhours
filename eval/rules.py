@@ -177,6 +177,17 @@ def pick_relevant():
     assert len(got) == 8 and got[0]["entry"] is es[0], "很久以前、最相关的那条没挑中"
 
 
+def big_fades_slow():
+    """重要的忘得慢：同一晚的两件事，过几晚以后 9 分的比 3 分的清楚；小事照旧每晚 × 0.9；今晚的都是 1；重要度本身不变。"""
+    big, small = ({"night": 1, "text": "x", "importance": i} for i in (9, 3))
+    f = retrieval.recency_of
+    assert f(big, 1) == f(small, 1) == 1, "今晚的事应该最清楚"
+    assert abs(f(small, 8) - 0.9 ** 7) < 1e-9, "小事不该淡得更快"
+    assert f(big, 8) > f(small, 8) + 0.2 and f(big, 8) < 1, "大事没有忘得慢"
+    got = retrieval.score_all([big, small], [[1.0, 0.0]] * 2, [1.0, 0.0], 8)
+    assert [s["importance"] for s in got] == [0.9, 0.3] and got[0]["recency"] == f(big, 8), "打分没用上，或者重要度被改了"
+
+
 def later_attached():
     """约好的事后来做完了：旧日记被想起来时，下文要接上；没有下文的不接；下文已经想起来的不重复接。"""
     es = [{"night": 4, "text": "老板约我明晚看单子", "importance": 6}, {"night": 5, "text": "单子贴好了，我看过", "importance": 3},
@@ -405,6 +416,7 @@ CHECKS = [
     ("记忆", "超过 5 个来回，最早的当场写进日记", recent_ten), ("记忆", "打烊时剩下的一起写", close_writes_all),
     ("记忆", "接着开店，今晚一样不少", resume), ("记忆", "今晚的日记标着「今晚」", tonight_label),
     ("记忆", "检索挑得中很久以前最相关的", pick_relevant), ("记忆", "记录员：「吉他」不算「他」", recorder_pronoun),
+    ("记忆", "重要的事忘得慢，小事照旧", big_fades_slow),
     ("记忆", "尝调料：每层看到的记忆对", layers),
     ("点菜上菜", "点菜说简称也认得，闲聊不算", order_short), ("点菜上菜", "说了简称，日记不写成「我没点」", order_noted),
     ("点菜上菜", "没点的菜、定制都记进日记", unasked), ("点菜上菜", "菜单上没有的端不上去", off_menu),
@@ -441,6 +453,7 @@ def broken():
     yield "不接「后来」", later_attached, patch.object(retrieval, "later", lambda *a: {})
     yield "看法不标晚数", views_dated, patch.object(views, "as_lines", lambda now, *a: "\n".join(x["一句"] for x in now["看法"]))
     yield "检索只看新近", pick_relevant, patch.object(retrieval, "score_all", lambda es, vs, q, n: [{"entry": e, "total": e["night"]} for e in sorted(es, key=lambda e: -e["night"])])
+    yield "大事小事忘得一样快", big_fades_slow, patch.object(retrieval, "SLOWER", 1)
     yield "点菜只认全名", order_noted, patch.object(game, "ordered_in", menu.dishes_in)
     yield "点菜只认全名", order_short, patch.object(menu, "ordered_in", menu.dishes_in)
     yield "没点的不记", unasked, patch.object(scene.Scene, "meal_notes", lambda self, g: [("吃了面。", 2)])

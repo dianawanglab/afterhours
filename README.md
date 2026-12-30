@@ -61,7 +61,7 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 | 2 | 场景记忆（只有代码写）+ 日记本（记录员把挤出去的对话写成要点） | 长时记忆（long-term memory） | `scene.py`、`diary.py` |
 | 3 | 检索：新近度、重要度、相关度三个分加起来，挑最该想起的 8 条 | 遗忘曲线、提取线索（retrieval cue） | `retrieval.py` |
 | 4 | 反思：打烊后写「我对老板的看法」，信任 4 档跟着变 | 熟悉、信任、自我暴露 | `reflect.py` |
-| 5 | （计划）设计好的遗忘 | | |
+| 5 | 遗忘：重要的事忘得慢（记错还在计划里） | 遗忘曲线 | `retrieval.py` |
 | 6 | 多个 NPC，各有各的记忆：旁边的人听得见，小声说的听不见，没来的不知道，没介绍过就叫不出名字。老板去后厨时，两人自己决定聊不聊、聊什么、什么时候停。店里安静下来，或旁边那位上了菜，客人也会自己决定要不要主动开口 | 心理理论（theory of mind） | `game.py`、`scene.py` |
 
 每次阿梅说话前，模型按固定顺序收到：人设 → 店里的情况 → 她对老板的看法（第 4 层）→ 她记得的事 → 最近几句（`prompt.py`）。
@@ -123,7 +123,7 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 | 档 | 命令 | 什么时候用 |
 |---|---|---|
 | **一次全考** | `python3 eval/all.py --yes` | 最贵，开考前先想好。改完一大块再考：下面这些全跑，合成一张按「本事」排的总成绩单 |
-| 规则题 | `python3 eval/rules.py` | 改了任何代码都先跑：41 条规则，几秒，不花钱。加 `--break` 会故意弄坏 41 种，看题目抓不抓得住 |
+| 规则题 | `python3 eval/rules.py` | 改了任何代码都先跑：42 条规则，几秒，不花钱。加 `--break` 会故意弄坏 42 种，看题目抓不抓得住 |
 | 考官自测 | `python3 eval/judge_check.py` | 改了题目或判卷标准：每题给裁判一句对的、一句错的，看分不分得清 |
 | 小测 | `python3 eval/quick.py` | 只改了记录员：拿录好的对话让记录员重写，不重玩 |
 | 反思小测 | `python3 eval/reflect_quick.py` | 只改了反思：拿存好的日记直接反思 |
