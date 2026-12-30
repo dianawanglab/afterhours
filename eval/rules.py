@@ -94,7 +94,7 @@ def who_is_who():
 
 def past_by_level():
     s = shop(); s.say("你好", "xiaobai"); low = prompt_of("小白")
-    assert "萍乡" in low and "鼓掌的是你妈" not in low and "谁去看了" in low, "第 1 档就把第 3 档的过去发给他了"
+    assert "重庆" in low and "鼓掌的是你妈" not in low and "谁去看了" in low, "第 1 档就把第 3 档的过去发给他了"
     s.seats["xiaobai"].impression.trust = 3; s.say("你好", "xiaobai"); mid = prompt_of("小白")
     assert "鼓掌的是你妈" in mid and "坐办公室" not in mid, "到了第 3 档，过去没跟着多说"
     s.aside_start(); s.aside_next(); s.aside_next()
