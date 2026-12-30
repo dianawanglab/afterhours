@@ -63,7 +63,7 @@ class Seat:
         self.impression = Impression(guest) if layer >= 4 else None   # 第 4 层：打烊后反思
         self.regard = Regard(guest) if layer >= 4 else None           # 第 4 层：怎么看别的客人（「我眼里的他／她」）
         self.ordered = set()      # 今晚她说起过的菜（当成她点过的）：分得出哪道是老板没等她点、自己上的
-        self.heard = []           # 刚才在旁边听见的几轮：[(跟谁说的, 老板那句, 客人那句), …]
+        self.heard = []           # 刚才在旁边听见的几轮：[(跟谁说的, 老板那句, 客人那句, 今晚第几句), …]
         self.spoke = 0            # 今晚主动开过几次口
         self.last = None          # 老板最近一句，和说这句之前的对话：网页「尝四层记忆」时拿来重问
 
@@ -79,6 +79,7 @@ class Shop:
         for seat in self.seats.values():
             if seat.diary and seat.diary.backfill():    # 旧日记没有重要度和向量的，先补上
                 self.tell("（给以前的日记补上了重要度和向量）")
+        self.turn = 0             # 今晚说到第几句了（两位客人一起数）：日记按它排先后
         self.asides = []          # 今晚老板去后厨时，客人自己聊的几段：[[{"who", "do", "text"}, …], …]
         self.aside = None         # 正在聊的这一段
         self.tonight = resume["tonight"] if resume else pick_tonight(guests)
@@ -102,18 +103,23 @@ class Shop:
     # ---- 今晚聊到一半，先存下来（12 月 28 日加：以前退回门口再进来，会直接变成新的一晚）----
     def snapshot(self):
         """今晚还没写进存档文件的东西：最近 10 条、刚旁听到的、菜单、后厨聊过的。日记和桌子本来就随时在存。"""
-        return {"night": self.scene.night, "guests": list(self.seats), "tonight": self.tonight, "asides": self.asides,
+        return {"night": self.scene.night, "guests": list(self.seats), "tonight": self.tonight, "asides": self.asides, "turn": self.turn,
                 "transcript": self.transcript,
                 "seats": {k: {"messages": list(s.memory.messages), "ordered": sorted(s.ordered), "heard": s.heard, "last": s.last, "spoke": s.spoke}
                           for k, s in self.seats.items()}}
 
     def _restore(self, data):
         self.asides, self.transcript = data["asides"], data["transcript"]
+        self.turn = data.get("turn", 0)             # 12 月 30 日以前存的没有这一项
         for key, kept in data["seats"].items():
             seat = self.seats[key]
             seat.memory.messages.extend(kept["messages"])
             seat.ordered, seat.heard, seat.last = set(kept["ordered"]), [tuple(x) for x in kept["heard"]], kept["last"]
             seat.spoke = kept.get("spoke", 0)       # 12 月 28 日以前存的没有这一项
+
+    def _tick(self):
+        self.turn += 1
+        return self.turn
 
     def seat(self, key=None):
         return self.seats[key] if key else next(iter(self.seats.values()))
@@ -178,7 +184,7 @@ class Shop:
             page = seat.regard.as_text(o, self.scene.label(seat.guest, o))
             company += f"\n\n{page}" if page else ""
         if seat.heard:                              # 旁听的放在前面，不放在最后：离老板那句太近，她会先去接旁边人的话
-            company += "\n\n你刚才在旁边听见的（不是跟你说的）：\n" + "\n".join(f"{n}主动跟老板说：{b}" if a == QUIET else f"老板对{n}说：{a}\n{n}说：{b}" for n, a, b in seat.heard)
+            company += "\n\n你刚才在旁边听见的（不是跟你说的）：\n" + "\n".join(f"{n}主动跟老板说：{b}" if a == QUIET else f"老板对{n}说：{a}\n{n}说：{b}" for n, a, b, *_ in seat.heard)
         if self.asides and mode != "后厨":
             company += ("\n\n今晚老板去后厨的时候，你们自己聊的（老板没听见。跟老板提不提都行）：\n"
                         + self._aside_text(seat, self.asides[-1]))
@@ -208,17 +214,18 @@ class Shop:
             called = other.guest.CALLED
             if other.guest.NAME in text and self.scene.hear_name(seat.guest, other.guest) and seat.diary:
                 try:
-                    seat.diary.add_by_code(self.scene.night, f"知道了{called}叫{other.guest.NAME}。", importance=3)
+                    seat.diary.add_by_code(self.scene.night, f"知道了{called}叫{other.guest.NAME}。", importance=3, at=self.turn)
                 except Exception as error:          # 断网：名字已经记在场景记忆里，日记少一条没关系
                     self.tell(f"（名字这条没写进日记：{error}）")
 
     def _write_heard(self, seat):
         """把旁听的、最早的那一轮写进他自己的日记本。"""
-        name, a, b = seat.heard.pop(0)
+        kept = seat.heard.pop(0)                    # （跟谁说的, 老板那句, 客人那句, 今晚第几句）；12 月 30 日以前存的没有最后一项
+        name, a, b, at = (*kept, None)[:4]
         try:
-            return self._write_diary(seat, [{"role": "user", "content": a}, {"role": "assistant", "content": b}], heard=name)
+            return self._write_diary(seat, [{"role": "user", "content": a, "at": at}, {"role": "assistant", "content": b}], heard=name)
         except Exception as error:                  # 断网了：放回去，下次再写
-            seat.heard.insert(0, (name, a, b))
+            seat.heard.insert(0, kept)
             self.tell(f"（旁听的这一轮还没记上：{error}）")
 
     def _talk(self, seat, player, whisper=False):
@@ -232,7 +239,8 @@ class Shop:
             self.trace.event("吃完", night=scene.night, guest=key, dish=dish, by="代码保底", ok=True)
             self.tell(f"〔桌上：{dish} 吃完了〕")
         before = memory.as_list()
-        memory.add("user", player)
+        at = self._tick()
+        memory.add("user", player, at)
         old_round = memory.pop_old_round()          # 第 2 层：这句一进来，最旧的一轮被挤出最近 10 条了吗？
         if old_round:
             self._write_diary(seat, old_round)      # 先写进日记本，再让客人回话，中间不留空档
@@ -273,7 +281,7 @@ class Shop:
         if not whisper:                             # 旁边的人也听见了；小声说的不给他
             for s in self._others(seat):
                 self._hear_names(s, f"{player} {reply}")
-                s.heard.append((self._call(s, seat), player, reply))
+                s.heard.append((self._call(s, seat), player, reply, at))
         scores = self._scores(picked)
         self.trace.event("一句", night=scene.night, guest=guest.KEY, player=player, reply=reply,
                          seconds=round(time.time() - started, 1), picked=scores, prompt=messages)
@@ -338,7 +346,8 @@ class Shop:
         """他真的开口了：进他自己的最近对话，旁边的人也听得见。"""
         guest, memory = seat.guest, seat.memory
         seat.spoke += 1
-        memory.add("user", QUIET)
+        at = self._tick()
+        memory.add("user", QUIET, at)
         memory.add("assistant", text)
         old_round = memory.pop_old_round()
         if old_round:
@@ -346,7 +355,7 @@ class Shop:
         seat.ordered.update(ordered_in(text, self.tonight))
         for s in self._others(seat):
             self._hear_names(s, text)
-            s.heard.append((self._call(s, seat), QUIET, text))
+            s.heard.append((self._call(s, seat), QUIET, text, at))
             if s.diary and len(s.heard) > HEARD_KEEP:
                 self._write_heard(s)
         self.tell(f"\n{guest.NAME}（主动）：{text}")
@@ -367,6 +376,7 @@ class Shop:
             raise ValueError("今晚店里只有一位客人，没有人陪着聊天")
         self.aside_end()
         self.aside = []
+        self._tick()                                # 去后厨也算一句：闲聊排在这之前说的话后面
         order = list(self.seats)
         random.shuffle(order)                       # 谁先开口不固定
         self._turns = order
@@ -452,7 +462,7 @@ class Shop:
             return None
         self._hear_aside(lines)
         self.asides.append(lines)
-        number = len(self.asides)
+        number, at = len(self.asides), self.turn
         chunks = [spoken[i:i + 4] for i in range(0, len(spoken), 4)]
         if len(chunks) > 1 and len(chunks[-1]) == 1:        # 最后只剩一句，并到前一段
             tail = chunks.pop()
@@ -463,7 +473,7 @@ class Shop:
             told = [[(guest_name if x["who"] == seat.guest.KEY else other, x["text"]) for x in chunk]
                     for guest_name in [seat.guest.NAME] for chunk in chunks]
             try:
-                return seat.diary.record_aside(self.scene.night, other, told, number) if seat.diary else []
+                return seat.diary.record_aside(self.scene.night, other, told, number, at) if seat.diary else []
             except Exception as error:
                 self.tell(f"（聊天没写进{seat.guest.NAME}的日记：{error}）")
                 return []

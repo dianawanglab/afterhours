@@ -90,18 +90,28 @@ class Diary:
         # vectors[i] 是 entries[i] 的向量
         self.vectors = json.loads(self.vec_file.read_text()) if self.vec_file.exists() else []
 
+    def _place(self, entry, vector):
+        """把一条放回它该在的位置：同一晚里，按事情发生的先后排（at：今晚第几句）。
+        12 月 30 日加：旁听的攒 3 轮就写，自己聊的要超过 5 轮才写，后厨聊的当场就写。以前写好了直接接在最后，先后就乱了。
+        只在同一晚里往前挪，以前几晚的编号不变，看法的「根据」（记的是第几条）不会对错。"""
+        i = len(self.entries)
+        while entry.get("at") and i and self.entries[i - 1]["night"] == entry["night"] and (self.entries[i - 1].get("at") or 0) > entry["at"]:
+            i -= 1
+        self.entries.insert(i, entry)
+        self.vectors.insert(i, vector)
+
     def record(self, night, round_messages, heard=None):
         """记录员：把一轮对话（玩家一句 + 客人一句）写成一条要点，顺手打重要度，存进日记本。"""
         point, importance = self.write_point(round_messages, heard)
         if not point:                          # None：两次都没写出来；""：这一轮没什么可记
             return point, None
         vector = embed([point])[0]             # 先算向量再一起存：中间断网也不会只存一半
-        self.entries.append({"night": night, "text": point, "importance": importance, **({"heard": heard} if heard else {})})
-        self.vectors.append(vector)
+        at = round_messages[0].get("at")
+        self._place({"night": night, "text": point, "importance": importance, **({"heard": heard} if heard else {}), **({"at": at} if at else {})}, vector)
         self.save()
         return point, importance
 
-    def record_aside(self, night, other, chunks, number):
+    def record_aside(self, night, other, chunks, number, at=None):
         """两位客人自己聊的：几段一起写，写好了再按先后存。chunks 里每段是一串 (说话的人, 说的话)。"""
         def write(chunk):
             lines = [{"role": "aside", "who": who, "content": text} for who, text in chunk]
@@ -110,17 +120,16 @@ class Diary:
             points = [(p, i) for p, i in pool.map(write, chunks) if p]
         if not points:
             return []
-        new = [{"night": night, "text": p, "importance": i, "with": other, "aside": number} for p, i in points]
+        new = [{"night": night, "text": p, "importance": i, "with": other, "aside": number, **({"at": at} if at else {})} for p, i in points]
         vectors = embed([p for p, _ in points])
-        self.entries += new
-        self.vectors += vectors
+        for entry, vector in zip(new, vectors):
+            self._place(entry, vector)
         self.save()
         return new
 
-    def add_by_code(self, night, text, importance):
+    def add_by_code(self, night, text, importance, at=None):
         """不经过记录员，由代码直接记一条（比如打烊时从桌上抄下今晚吃了什么）。代码抄的，不会编。"""
-        self.entries.append({"night": night, "text": text, "importance": importance, "by": "代码"})
-        self.vectors.append(embed([text])[0])
+        self._place({"night": night, "text": text, "importance": importance, "by": "代码", **({"at": at} if at else {})}, embed([text])[0])
         self.save()
 
     def write_point(self, round_messages, heard=None):

@@ -114,6 +114,30 @@ def close_writes_all():
     assert not s.seats["amei"].memory.messages and len(s.seats["amei"].diary.entries) == 2, "打烊时剩下的没写进日记"
 
 
+def diary_in_order():
+    """两边穿插着聊、中间去一趟后厨、退出再进来：聊到一半和打烊以后，日记都按发生的先后排。"""
+    def check(s, when):
+        for x in s.seats.values():
+            es = x.diary.entries
+            order = [int(n) for e in es for n in re.findall(r"第(\d+)件", e["text"])[:1]]
+            assert order == sorted(order), f"{when}，{x.guest.NAME}的日记先后乱了：{order}"
+            assert x.diary.vectors == fake_embed([e["text"] for e in es]), "日记挪了位置，向量没跟着挪"
+        return s
+    s, n = shop(), 0
+    for i in range(4):
+        n += 1; s.say(f"第{n}件 面", "amei")
+    for i in range(7):
+        n += 1; s.say(f"第{n}件 咖啡", "xiaobai" if i % 3 else "amei")
+    n += 1; says["阿梅"] = says["小白"] = json.dumps({"选": "说话", "内容": f"第{n}件 唱歌"}, ensure_ascii=False)
+    s.aside_start(); s.aside_next(); s.aside_next(); s.aside_end(); says.clear()
+    check(s, "聊到一半")
+    kept = json.loads(json.dumps(s.snapshot(), ensure_ascii=False)); s = shop(fresh=False, resume=kept)
+    for i in range(8):
+        n += 1; s.say(f"第{n}件 狗", "xiaobai" if i % 2 else "amei")
+    check(s, "接着玩"); s.close(); check(s, "打烊以后")
+    assert all(len(re.findall("第", str([e["text"] for e in x.diary.entries]))) >= n for x in s.seats.values()), "有的没写进日记"
+
+
 def resume():
     s = shop(); s.say("我家小狗叫荷包蛋", "amei"); s.say("上菜 热茶", "amei"); s.say("柚子", "xiaobai", True)
     kept = json.loads(json.dumps(s.snapshot()))
@@ -422,7 +446,7 @@ CHECKS = [
     ("谁知道什么", "大声说的，旁边听得见", heard_loud), ("谁知道什么", "小声说的，提示词和日记里都没有", heard_whisper),
     ("谁知道什么", "没来的那晚，他不知道", absent), ("谁知道什么", "没介绍过，叫不出名字", names), ("谁知道什么", "过去的事，到了那一档才发给他", past_by_level), ("谁知道什么", "知道名字以后，还知道是男生还是女生", who_is_who),
     ("记忆", "超过 5 个来回，最早的当场写进日记", recent_ten), ("记忆", "打烊时剩下的一起写", close_writes_all),
-    ("记忆", "接着开店，今晚一样不少", resume), ("记忆", "今晚的日记标着「今晚」", tonight_label),
+    ("记忆", "接着开店，今晚一样不少", resume), ("记忆", "同一晚的日记按发生的先后排", diary_in_order), ("记忆", "今晚的日记标着「今晚」", tonight_label),
     ("记忆", "检索挑得中很久以前最相关的", pick_relevant), ("记忆", "记录员：「吉他」不算「他」", recorder_pronoun),
     ("记忆", "重要的事忘得慢，小事照旧", big_fades_slow),
     ("记忆", "尝调料：每层看到的记忆对", layers),
@@ -456,6 +480,7 @@ def broken():
     yield "没介绍也知道名字", names, patch.object(scene.Scene, "label", lambda self, a, b: b.NAME)
     yield "挤出去的不写日记", recent_ten, patch.object(S, "_write_diary", lambda self, *a, **k: None)
     yield "打烊不写剩下的", close_writes_all, patch.object(S, "_close_seat", lambda self, seat, step: None)
+    yield "日记写好就接在最后", diary_in_order, patch.object(D, "_place", lambda self, e, v: (self.entries.append(e), self.vectors.append(v)))
     yield "接着玩丢了最近几句", resume, patch.object(S, "_restore", lambda self, data: None)
     yield "日记不标今晚", tonight_label, patch.object(retrieval, "as_text", lambda p, n, after=None: "\n".join(f"第 {s['entry']['night']} 晚：{s['entry']['text']}" for s in p))
     yield "不接「后来」", later_attached, patch.object(retrieval, "later", lambda *a: {})

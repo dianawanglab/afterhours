@@ -11,9 +11,9 @@ class RecentMemory:
         self.keep_overflow = keep_overflow
         self.messages = deque() if keep_overflow else deque(maxlen=max_messages)
 
-    def add(self, role, text):
-        # role 只有两种："user" 是玩家，"assistant" 是 NPC
-        self.messages.append({"role": role, "content": text})
+    def add(self, role, text, at=None):
+        # role 只有两种："user" 是玩家，"assistant" 是 NPC。at：今晚第几句，写日记时按它排先后
+        self.messages.append({"role": role, "content": text, **({"at": at} if at else {})})
 
     def pop_old_round(self):
         """第 2 层用：玩家刚说完一句、总数超过 10 条时，从最旧的一头拿走一轮（2 条）交出来。
@@ -23,4 +23,5 @@ class RecentMemory:
         return [self.messages.popleft(), self.messages.popleft()]
 
     def as_list(self):
-        return list(self.messages)[-self.max:]           # 发给模型的永远只有最近 10 条
+        # 发给模型的永远只有最近 10 条；第几句是给代码看的，不发
+        return [{"role": m["role"], "content": m["content"]} for m in list(self.messages)[-self.max:]]
