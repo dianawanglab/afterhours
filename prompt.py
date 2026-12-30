@@ -7,8 +7,18 @@
 # 第 2 层的 remembered 是最近 30 条日记；第 3 层是检索挑出来的几条。
 
 
-def build_messages(guest, memory, scene_text, remembered=None, now=None, impression=None):
-    system = f"{guest.PERSONA}\n\n【店里的情况】\n{scene_text}"
+def past_text(guest, level):
+    """他的过去：只给到了这一档能说的。没到的只写怎么带过，不写是什么事，所以说不漏。"""
+    told = [text for need, text, _ in guest.PAST if need <= level]
+    later = [hint for need, _, hint in guest.PAST if need > level and hint]
+    return ("【你的过去】\n这些都是真发生过的。聊到相关的才会想起来，一次说一件，不用整段讲完；说过的不从头再讲。\n"
+            + "\n".join(f"- {t}" for t in told)
+            + (f"\n要是问到这几件：{'；'.join(later)}。你还不想细说，一句话带过，也不要编一个别的说法。" if later else ""))
+
+
+# level：对正在说话的这个人能说到第几档（跟老板看信任，在后厨看「愿意聊到哪」）
+def build_messages(guest, memory, scene_text, remembered=None, now=None, impression=None, level=1):
+    system = f"{guest.PERSONA}\n\n{past_text(guest, level)}\n\n【店里的情况】\n{scene_text}"
     if impression is not None:     # 第 4 层：打烊后反思出来的「我对老板的看法」，单独一格
         system += f"\n\n【你对老板的看法】\n{impression}"
     if remembered is not None:

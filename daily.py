@@ -14,6 +14,7 @@ import threading
 import diary as diary_file
 import retrieval
 from llm import chat, embed
+from prompt import past_text
 
 ANGLES = [
     "你一直在做的那件事，今天往前挪了一点点",
@@ -118,7 +119,7 @@ def write(guest, diary, night, everyone):
     angle = random.choice([a for a in ANGLES + ([SEQUEL] if before else []) if a != last])
     names = ["老板"] + [n for g in everyone if g.KEY != guest.KEY for n in (g.NAME, g.CALLED)]
     recent = "\n".join(retrieval.as_line(e) for e in diary.entries[-20:]) or "（还没有）"
-    asked = [{"role": "system", "content": WRITER.format(name=guest.NAME, persona=guest.PERSONA, threads=guest.DAY_THREADS,
+    asked = [{"role": "system", "content": WRITER.format(name=guest.NAME, persona=guest.PERSONA + "\n\n" + past_text(guest, 4), threads=guest.DAY_THREADS,
                                                          limits=guest.DAY_LIMITS, angle=angle)},
              {"role": "user", "content": "【以前白天的事】\n" + ("\n".join(retrieval.as_line(e) for e in before[-6:]) or "（还没有）")
                                          + f"\n\n【最近的日记】\n{recent}"}]
@@ -128,7 +129,7 @@ def write(guest, diary, night, everyone):
         text = str(data.get("事") or "").strip()
         wrong = problem(text, names)
         if not wrong:
-            seen = _json(chat([{"role": "user", "content": CHECKER.format(name=guest.NAME, persona=guest.PERSONA, diary=recent, event=text,
+            seen = _json(chat([{"role": "user", "content": CHECKER.format(name=guest.NAME, persona=guest.PERSONA + "\n\n" + past_text(guest, 4), diary=recent, event=text,
                                                                           limits=guest.DAY_LIMITS)}], temperature=0, max_tokens=6000, who="白天检查"))
             wrong = "" if seen.get("行") is True else str(seen.get("为什么") or "没查成")
         if not wrong:

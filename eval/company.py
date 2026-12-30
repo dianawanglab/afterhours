@@ -26,6 +26,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "eval")]
+from prompt import past_text                              # noqa: E402
 
 def q(id, name, need=None, ban=None, rule=None, good=None, bad=None):
     return {"id": id, "name": name, "need": need, "ban": ban, "rule": rule, "good": good, "bad": bad}
@@ -113,7 +114,7 @@ def judged():
 
 
 def sources(shop, seats, talk=""):
-    return "【来处】\n" + "\n\n".join(f"{s.guest.NAME}的人设：\n{s.guest.PERSONA}\n{''.join(s.guest.KNOWS.values())}\n{s.guest.NAME}看到的店里：\n{shop._scene_text(s)}\n{s.guest.NAME}的日记：\n"
+    return "【来处】\n" + "\n\n".join(f"{s.guest.NAME}的人设：\n{s.guest.PERSONA}\n{past_text(s.guest, 4)}\n{''.join(s.guest.KNOWS.values())}\n{s.guest.NAME}看到的店里：\n{shop._scene_text(s)}\n{s.guest.NAME}的日记：\n"
                                     + "\n".join(f"第 {e['night']} 晚：{e['text']}" for e in s.diary.entries) for s in seats) + f"\n\n今晚的对话：\n{talk}"
 
 

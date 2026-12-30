@@ -123,7 +123,7 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 | 档 | 命令 | 什么时候用 |
 |---|---|---|
 | **一次全考** | `python3 eval/all.py --yes` | 最贵，开考前先想好。改完一大块再考：下面这些全跑，合成一张按「本事」排的总成绩单 |
-| 规则题 | `python3 eval/rules.py` | 改了任何代码都先跑：40 条规则，几秒，不花钱。加 `--break` 会故意弄坏 40 种，看题目抓不抓得住 |
+| 规则题 | `python3 eval/rules.py` | 改了任何代码都先跑：41 条规则，几秒，不花钱。加 `--break` 会故意弄坏 41 种，看题目抓不抓得住 |
 | 考官自测 | `python3 eval/judge_check.py` | 改了题目或判卷标准：每题给裁判一句对的、一句错的，看分不分得清 |
 | 小测 | `python3 eval/quick.py` | 只改了记录员：拿录好的对话让记录员重写，不重玩 |
 | 反思小测 | `python3 eval/reflect_quick.py` | 只改了反思：拿存好的日记直接反思 |
@@ -160,7 +160,7 @@ Models: `deepseek-flash` (NPC, recorder, judge 1), `gpt-6-luna` (judge 2), `text
 | daily.py | 每晚带一件新鲜事来：打烊后在后台替每位客人写一件第二天白天的小事，检查过才进日记 |
 | views.py | 第 4 层：两种反思共用。回看 6 条旧日记，旧看法逐条更新，最多留 6 句 |
 | menu.py | 大菜单，每晚挑「今日菜单」、排谁来的规则 |
-| npcs/ | 每位客人一个文件：人设、信任升得多快（`TRUST_PACE`）、和别的客人聊到哪（`TALK_LEVELS`）、白天会碰上什么（`DAY_THREADS`、`DAY_LIMITS`）、多久来一次（`COMES`） |
+| npcs/ | 每位客人一个文件：人设、过去的事（`PAST`，到了那一档才发给模型）、信任升得多快（`TRUST_PACE`）、和别的客人聊到哪（`TALK_LEVELS`）、白天会碰上什么（`DAY_THREADS`、`DAY_LIMITS`）、多久来一次（`COMES`） |
 | tracing.py | 追踪 |
 | usage.py | 记每次调用用了多少 token、花了多少钱 |
 | eval/ | 考试：`exam.py` 考试程序、`questions.py` 考卷、`scripts/` 长剧本、`results/` 每次的结果 |

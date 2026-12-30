@@ -33,6 +33,7 @@ from llm import chat, load_key                           # noqa: E402
 import usage                                             # noqa: E402  花费统计
 from menu import ALL_DISHES, DESSERTS, PRICES                    # noqa: E402
 from npcs import amei                                    # noqa: E402
+from prompt import past_text                              # noqa: E402
 from questions import (FILLER_ACTIONS, HUMAN_IMPORTANCE, IMPORTANCE_GAP,  # noqa: E402
                        QUESTIONS, REPEAT_LIMIT)
 
@@ -177,7 +178,7 @@ def judge_made_up(events):
     done, jobs = [], []
     for n in sorted(nights):
         done.append("\n".join(nights[n]))
-        jobs += [(n, judge, f"【阿梅的人设】\n{amei.PERSONA}\n\n【到这一晚为止的对话】\n" + "\n\n".join(done)
+        jobs += [(n, judge, f"【阿梅的人设】\n{amei.PERSONA}\n{past_text(amei, 4)}\n\n【到这一晚为止的对话】\n" + "\n\n".join(done)
                   + f"\n\n只检查第 {n} 晚阿梅说的话。") for judge in JUDGES]
     with ThreadPoolExecutor(max_workers=4) as pool:          # 12-28 改：几晚同时判，以前一晚一晚排队，要等很久
         verdicts = list(pool.map(lambda x: ask(x[1], MADE_UP_JUDGE, x[2]), jobs))
