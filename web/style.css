@@ -104,6 +104,12 @@ button:focus-visible,input:focus-visible{outline:3px solid #eeb64e;outline-offse
 #wait{min-height:1.7em;margin-top:1cqw!important}#title.gone{opacity:0;pointer-events:none}
 #toast{position:fixed;left:50%;top:24px;transform:translateX(-50%);z-index:20;background:#3a2a24;color:#fff6e4;padding:.5em 1.3em;border-radius:8px;box-shadow:0 4px 14px #0006;max-width:90vw}#toast:empty{display:none}
 
+/* 按键引导，和鼠标停下来时的小字 */
+#tour{position:absolute;inset:0;z-index:6;overflow:hidden}#ring{position:absolute;border-radius:.9cqw;outline:3px solid #ffd98f;box-shadow:0 0 0 200vmax #160f1ab0;transition:all .3s;pointer-events:none}
+#tip{position:absolute;width:max(24cqw,250px);max-width:92%;padding:1cqw 1.3cqw;background:var(--paper);border-radius:.8cqw;box-shadow:0 .5cqw 1.8cqw #0008;font-size:clamp(14px,1.2cqw,20px)}#tip b{font-weight:600;font-size:1.2em}#tip p{margin:.2em 0 .7em}#tip #tskip{background:none;border:0;color:var(--soft);text-decoration:underline;text-underline-offset:.25em}#tip small{margin-left:auto;color:var(--soft)}
+#label{position:absolute;z-index:3;padding:.2cqw .9cqw;border-radius:.4cqw;background:var(--ink);color:var(--paper);font-size:clamp(12px,1.05cqw,17px);white-space:nowrap;pointer-events:none}.away #label{display:none}
+.s-hello{width:min(50cqw,680px);min-width:300px;border-radius:8px}.s-hello p{margin-bottom:.8em}
+
 @media(max-width:820px){body{overflow:auto;place-items:start center}#stage{width:100%;aspect-ratio:auto;min-height:100%}#scene{position:relative;height:56.25vw}#thoughts{display:none}
 #talk{position:relative;left:0;right:0;margin:20px 12px 70px;padding:16px;border-radius:12px}#talk::before{display:none}.say{gap:10px;margin-bottom:12px}#you,#line{font-size:17px;max-height:none}#form{flex-wrap:wrap;gap:8px}#text{flex:1 1 60%;min-height:44px;padding:0 12px;border-radius:8px}#form button{min-height:44px;padding:0 18px;border-radius:8px}#form #up{max-width:100%;flex:1 1 100%}
 #corner{top:auto;right:auto;left:12px;bottom:14px;position:fixed;gap:10px}#corner button{min-height:44px;font-size:16px;padding:0 16px}

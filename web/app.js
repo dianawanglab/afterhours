@@ -13,12 +13,39 @@ const at = key => SEATS[S.guests.find(g => g.key === key).seat];   // 每位客�
 let whisper = false;                                          // 小声说：只有正在说话的这位听得见
 const who = key => document.querySelector(`.guest[data-key="${key}"]`);
 
-async function api(path, body) {
-  const r = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined)
-    .catch(() => { throw new Error('后台没开着。在终端运行 python3 server.py'); });
-  const data = await r.json();
-  if (!r.ok) throw new Error(data.error);
+async function call(path, body) {
+  try {
+    const r = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+    var ok = r.ok, data = await r.json();
+  } catch { throw Object.assign(new Error('后台没开着。双击 start.command 打开它，这一页不用刷新'), { cut: true }); }
+  if (!ok) throw new Error(data.error);
   return data;
+}
+// 后台断过一次：等它回来，接着今晚聊到的地方，不用刷新网页。最多等 40 秒
+let linking = null;
+const relink = save => linking ||= (async () => {
+  try {
+    for (let i = 0; ; i++) {
+      try {
+        const now = await call('state');
+        const back = now.open ? now : (await call('start', { slot: 'continue', save })).state;
+        toast(''); return back;
+      } catch (e) { if (!e.cut || i >= 40) throw e; }
+      toast('后台断了一下，正在接回来……'); await nap(1000);
+    }
+  } finally { linking = null; }
+})();
+const gone = e => e.cut || e.message === '还没开张';
+async function api(path, body) {
+  const was = S?.open && !S.closed ? S : null;
+  try { return await call(path, body); } catch (e) {
+    if (!was || ['state', 'start', 'look', 'speakup'].includes(path) || !gone(e)) throw e;
+    const back = await relink(was.which);
+    if (path === 'aside' && body.do !== 'start') throw new Error('后台断了一下，已经接回来了。后厨这段没记上，可以再去一次');
+    const last = back.talk.at(-1);                       // 断之前其实已经说完了：直接用那句，不重复说
+    if ((path === 'say' || path === 'serve') && back.talk.length > was.talk.length && last.to === body.to) return { result: { kind: '回话', ...last }, state: back };
+    return call(path, body);
+  }
 }
 let toastTimer;
 function toast(t) { $('#toast').textContent = t; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').textContent = '', 5000); }
@@ -120,7 +147,7 @@ async function comeBack(read) {
 const QUIET_FOR = 30000;                 // 你多久没动静，算「安静了一阵子」
 let lastMove = Date.now(), asked = false, spoken = null;      // asked：这段安静已经问过了；spoken：旁边那位说了、你还没点他
 function moved() { lastMove = Date.now(); }
-function alone() { return S?.open && !S.closed && !busy && !away && $('#panel').hidden && $('#title').classList.contains('gone') && !document.hidden; }
+function alone() { return S?.open && !S.closed && !busy && !away && $('#panel').hidden && $('#tour').hidden && $('#title').classList.contains('gone') && !document.hidden; }
 async function invite(served) {
   asked = true;
   const night = S.night, save = S.which;
@@ -187,7 +214,7 @@ async function speak(path, body, shown) {
       if (body.text) $('#text').value = body.text;
     }
   } catch (e) { S = await api('state').catch(() => S); draw(); mood(''); show(); toast(e.message); if (body.text) $('#text').value = body.text; }
-  setBusy(false); moved(); $('#text').focus({ preventScroll: true });
+  draft(); setBusy(false); moved(); $('#text').focus({ preventScroll: true });
   if (body.dishes && S.guests.length > 1) invite(cur);         // 旁边那位看见你端菜了
 }
 
@@ -309,7 +336,9 @@ async function closeShop() {
     if (e.kind === '出错') toast('没写完：' + e.why);
     if (e.kind === '好了') { gotState = e.state; $('#now').textContent = '今晚的事，都收好了。'; }
   };
+  const save = S.which;
   try {
+    if (!(await call('state').catch(() => null))?.open) await relink(save);
     const r = await fetch('/api/close', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     if (!r.ok) throw new Error((await r.json()).error);
     const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '';
@@ -319,7 +348,9 @@ async function closeShop() {
       parts.filter(Boolean).forEach(p => handle(JSON.parse(p)));
     }
   } catch (e) { toast(e.message); }
-  S = gotState || await api('state').catch(() => S); if (S.open) draw();
+  if (!gotState) $('#now').textContent = '后台断了一下，今晚没有收完。接回来以后，再打烊一次就好。';
+  S = gotState || await relink(save).catch(() => S); if (S.open) draw();
+  if (!S.closed) { $('#end').insertAdjacentHTML('beforeend', '<div class="row"><button class="btn" id="resume" type="button">回到店里</button></div>'); return setBusy(false); }
   $('#end').insertAdjacentHTML('beforeend', `<div class="row"><button class="btn" id="next" type="button">第二天晚上，开门</button><button class="btn quiet" id="stay" type="button">先在店里看看</button></div>`);
   $('.sheet').scrollTop = 1e6; $('#next').focus({ preventScroll: true }); setBusy(false);
 }
@@ -328,7 +359,9 @@ async function begin(slot, save) {
   if ($('#title').dataset.busy) return;
   $('#title').dataset.busy = 1; $('#wait').textContent = '擦桌子，写菜单，点灯……';
   try {
-    S = (await api('start', { slot, save })).state; enter();
+    S = (await api('start', { slot, save })).state;
+    if (slot === 'new' && save === 'mine') { localStorage.removeItem('seen'); $('#text').value = ''; draft(); }
+    enter(); if (slot === 'new' && save === 'mine') hello();
   } catch (e) { $('#wait').textContent = e.message; toast(e.message); }
   delete $('#title').dataset.busy;
 }
@@ -339,6 +372,7 @@ function enter() {
   $('#panel').hidden = true; $('#panel').innerHTML = ''; $('#thoughts').innerHTML = ''; $('#guests').innerHTML = '';
   draw(); $('#title').classList.add('gone'); $('#title').inert = true; $('#corner').hidden = false; setBusy(false); show();
   if (S.closed) nextButton(); else { $('#next2')?.remove(); $('#text').focus({ preventScroll: true }); }
+  if (S.which === 'mine' && !S.closed && localStorage.getItem('seen')) tour();        // 第一次有两位客人时，补讲换人说话和后厨
 }
 function nextButton() {                 // 打烊以后在空店里看看，随时可以开第二晚
   $('#next2')?.remove();
@@ -366,14 +400,21 @@ document.addEventListener('click', e => {
     up: () => speak('serve', { dishes: G().wanted }, `（把${G().wanted.join('、')}端上桌）`),
     dish: () => { const n = $('#note').value.trim(), d = t.dataset.dish; $('#panel').hidden = true; $('#panel').innerHTML = ''; speak('serve', { dishes: [d], note: n }, `（把${d}${n ? `（${n}）` : ''}端上桌）`); },
     next: () => nextNight(t), next2: () => nextNight(t),
+    resume: () => enter(), how: () => tour(true), tnext: () => step(1), tskip: () => endTour(), start1: () => { $('#panel').hidden = true; $('#panel').innerHTML = ''; tour(true); }, start2: () => { seeAll(); $('#panel').hidden = true; $('#panel').innerHTML = ''; $('#text').focus({ preventScroll: true }); },
     stay: () => { $('#panel').hidden = true; $('#panel').innerHTML = ''; nextButton(); },
   })[t.id]?.();
 });
 async function nextNight(b) {
   b.disabled = true;
-  try { S = (await api('start', { slot: 'next' })).state; enter(); } catch (e) { toast(e.message); b.disabled = false; }
+  try {
+    S = (await call('start', { slot: 'next' }).catch(async e => {        // 打烊以后后台重开过：它忘了刚打烊，从存档接着开下一晚
+      if (!e.cut && e.message !== '今晚还没打烊') throw e;
+      const was = S.which; let now = await relink(was); return { state: now };
+    })).state; enter();
+  } catch (e) { toast(e.message); b.disabled = false; }
 }
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#tour').hidden) return endTour();
   if (e.key === 'Escape' && !$('#panel').hidden) return shut();
   const t = e.target.closest?.('.hot,.guest');
   if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
@@ -388,7 +429,7 @@ $('#form').addEventListener('submit', e => { e.preventDefault(); const text = $(
 
 // 门口：换存档、换人玩，都从这里进
 function door() {
-  hushed();
+  hushed(); $('#tour').hidden = true;
   $('#panel').hidden = true; $('#panel').innerHTML = ''; $('#next2')?.remove(); $('#wait').textContent = '';
   const at = s => s.going ? `第 ${s.night} 晚，${s.said ? `说到第 ${s.said} 句` : '刚开门'}` : `第 ${s.night} 晚打烊了，接下来是第 ${s.night + 1} 晚`;
   const { mine: m, six, ten } = S.saves;
@@ -397,6 +438,61 @@ function door() {
     <p class="demos">演示用</p><div class="demo">${demo('six', six, '第六晚', '小白第一次来')}${demo('ten', ten, '第十晚', '阿梅和小白已经熟了')}</div>`;
   $('#title').classList.remove('gone'); $('#title').inert = false; $('#corner').hidden = true; $('#away').hidden = true; $('#stage').classList.remove('away');
 }
+// ---- 开头的介绍和按键引导：第一晚自己出来，以后点「怎么玩」再看 ----
+function hello() {
+  open('hello', `<h2>第一晚</h2><p>你刚接手街角这家小馆，店不大，里外都是你一个人。会推门进来的，多半是下班很晚的人。他们还不认识你。</p>
+    <p>招呼他们，端点吃的，随便聊聊。<b>你说过的话、端过的菜，他们会写进自己的日记</b>，下次来还记得。</p><p>你叫什么、以前是做什么的，都由你自己决定。</p>
+    <div class="row"><button class="btn" id="start1" type="button">看看怎么玩</button><button class="btn quiet" id="start2" type="button">直接开门</button></div>`);
+}
+const TOUR = [                           // [记号, 指着哪里, 说什么]
+  ['say', () => $('#form'), '跟客人说话', '在这里打字，按回车说出口。'],
+  ['menu', () => $('#h-menu'), '端菜', '点一块木牌，就把那道菜端给客人。他们没点的，也可以送。'],
+  ['guest', () => document.querySelector('.guest:not(.on)'), '换一位客人', '点谁，就是跟谁说话。'],
+  ['quiet', () => $('#quietly'), '小声说', '点一下再说，旁边那位就听不见。'],
+  ['kitchen', () => $('#kitchen'), '去后厨', '你一走开，两位客人会自己决定要不要聊天，你能听见。'],
+  ['diary', () => $('#h-diary'), '他们记得什么', '点日记本，看客人记住了哪些事。灯笼、招财猫、调料瓶也能点开，鼠标放上去会写着是什么。'],
+  ['close', () => $('#h-close'), '打烊', '聊够了就点这里。客人回家写日记，明晚再来。'],
+];
+let steps = [], stepAt = 0;
+const seen = () => (localStorage.getItem('seen') || '').split(' ').filter(Boolean);
+const there = () => TOUR.filter(t => { const e = t[1](); return e && !e.closest('[hidden]'); });
+const seeAll = () => localStorage.setItem('seen', [...new Set([...seen(), ...there().map(t => t[0])])].join(' '));
+function tour(all) {
+  if (S.closed || busy) return;
+  steps = there().filter(t => all || !seen().includes(t[0])); stepAt = -1;
+  if (steps.length) step(1);
+}
+function step(n) {
+  stepAt += n; const s = steps[stepAt]; if (!s) return endTour();
+  $('#tour').hidden = false;
+  const box = $('#stage').getBoundingClientRect(), r = s[1]().getBoundingClientRect(), pad = 6, up = r.top + r.height / 2 > box.top + box.height / 2;
+  Object.assign($('#ring').style, { left: r.left - box.left - pad + 'px', top: r.top - box.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
+  $('#tip').innerHTML = `<b>${s[2]}</b><p>${s[3]}</p><div class="row"><button class="btn" id="tnext" type="button">${stepAt + 1 < steps.length ? '下一个' : '知道了'}</button>${stepAt + 1 < steps.length ? '<button id="tskip" type="button">跳过</button>' : ''}<small>${stepAt + 1} / ${steps.length}</small></div>`;
+  const w = $('#tip').offsetWidth, h = $('#tip').offsetHeight, x = Math.max(8, Math.min(box.width - w - 8, r.left - box.left + r.width / 2 - w / 2));
+  const y = up ? r.top - box.top - h - 18 : r.bottom - box.top + 18;
+  Object.assign($('#tip').style, { left: x + 'px', top: Math.max(8, Math.min(box.height - h - 8, y)) + 'px' });
+  $('#tnext').focus({ preventScroll: true });
+}
+function endTour() { seeAll(); $('#tour').hidden = true; moved(); $('#text').focus({ preventScroll: true }); }
+
+// 鼠标停在能点的东西上，写出它是什么
+document.addEventListener('pointerover', e => {
+  const t = e.target.closest?.('.hot,.guest'), box = $('#label'); box.hidden = true;
+  if (!t || e.pointerType === 'touch' || S?.closed && t.matches('.guest')) return;
+  const dishTag = e.target.closest('.tag[data-dish]');
+  const words = t.matches('.guest') ? (t.dataset.key === cur ? '' : `点一下，跟${S.guests.find(g => g.key === t.dataset.key)?.name}说话`) : dishTag ? `端上${dishTag.dataset.dish}` : t.getAttribute('aria-label');
+  if (!words) return;
+  box.textContent = words; box.hidden = false;
+  const b = $('#stage').getBoundingClientRect(), r = (dishTag || t).getBoundingClientRect(), low = r.top - b.top > b.height / 2;
+  box.style.left = Math.max(4, Math.min(b.width - box.offsetWidth - 4, r.left - b.left + r.width / 2 - box.offsetWidth / 2)) + 'px';
+  box.style.top = (low ? r.top - b.top - box.offsetHeight - 4 : Math.min(r.bottom - b.top + 6, b.height - box.offsetHeight)) + 'px';
+});
+
+// 打到一半的字：刷新、断线都还在
+function draft() { sessionStorage.setItem('draft', $('#text').value); }
+$('#text').value = sessionStorage.getItem('draft') || '';
+$('#text').addEventListener('input', draft);
+
 // 店里东西的位置、大小、颜色：团团调好的样子，存在 web/look.json
 (async () => {
   P = await api('look').catch(() => P);

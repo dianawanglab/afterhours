@@ -23,6 +23,7 @@ python3 server.py
 打开 <http://localhost:8900>，在「演示用」里选「第十晚」。*Open the URL and pick 第十晚 (Night 10) under 演示用 (Demo).*
 
 - **API key**：在 `.env` 中填入 `DEEPSEEK_API_KEY` 和 `OPENAI_API_KEY`。不填也能浏览演示存档，但不能对话。*Without keys you can browse the demo save, but not chat.*
+- **Mac**：也可以双击 `start.command`，后台意外断开会自动重开。*On a Mac you can also double-click `start.command`; it restarts the server if it stops.*
 - **Windows**：把后两行换成 `copy .env.example .env` 和 `python server.py`。*On Windows, use these two commands instead.*
 
 **演示建议**：问阿梅「你之前教过我什么？」，再点开调料瓶选「四味都尝」，对比第 1～4 层记忆对同一句话的回答。
