@@ -361,18 +361,18 @@ async function begin(slot, save) {
   try {
     S = (await api('start', { slot, save })).state;
     if (slot === 'new' && save === 'mine') { localStorage.removeItem('seen'); $('#text').value = ''; draft(); }
-    enter(); if (slot === 'new' && save === 'mine') hello();
+    const first = slot === 'new' && save === 'mine'; enter(first); if (first) hello();
   } catch (e) { $('#wait').textContent = e.message; toast(e.message); }
   delete $('#title').dataset.busy;
 }
-function enter() {
+function enter(first) {
   if (!S.guests.some(g => g.key === cur)) cur = S.guests[0].key;
   hushed(); asked = false; moved();
   whisper = false; picked = {}; S.talk.forEach(t => picked[t.to] = t.picked);
   $('#panel').hidden = true; $('#panel').innerHTML = ''; $('#thoughts').innerHTML = ''; $('#guests').innerHTML = '';
   draw(); $('#title').classList.add('gone'); $('#title').inert = true; $('#corner').hidden = false; setBusy(false); show();
   if (S.closed) nextButton(); else { $('#next2')?.remove(); $('#text').focus({ preventScroll: true }); }
-  if (S.which === 'mine' && !S.closed && localStorage.getItem('seen')) tour();        // 第一次有两位客人时，补讲换人说话和后厨
+  if (S.which === 'mine' && !first) tour();         // 自己玩的时候，多了没讲过的东西就讲一次；演示的两晚不自动讲
 }
 function nextButton() {                 // 打烊以后在空店里看看，随时可以开第二晚
   $('#next2')?.remove();
@@ -444,14 +444,21 @@ function hello() {
     <p>招呼他们，端点吃的，随便聊聊。<b>你说过的话、端过的菜，他们会写进自己的日记</b>，下次来还记得。</p><p>你叫什么、以前是做什么的，都由你自己决定。</p>
     <div class="row"><button class="btn" id="start1" type="button">看看怎么玩</button><button class="btn quiet" id="start2" type="button">直接开门</button></div>`);
 }
-const TOUR = [                           // [记号, 指着哪里, 说什么]
-  ['say', () => $('#form'), '跟客人说话', '在这里打字，按回车说出口。'],
-  ['menu', () => $('#h-menu'), '端菜', '点一块木牌，就把那道菜端给客人。他们没点的，也可以送。'],
-  ['guest', () => document.querySelector('.guest:not(.on)'), '换一位客人', '点谁，就是跟谁说话。'],
-  ['quiet', () => $('#quietly'), '小声说', '点一下再说，旁边那位就听不见。'],
-  ['kitchen', () => $('#kitchen'), '去后厨', '你一走开，两位客人会自己决定要不要聊天，你能听见。'],
-  ['diary', () => $('#h-diary'), '他们记得什么', '点日记本，看客人记住了哪些事。灯笼、招财猫、调料瓶也能点开，鼠标放上去会写着是什么。'],
-  ['close', () => $('#h-close'), '打烊', '聊够了就点这里。客人回家写日记，明晚再来。'],
+const two = q => () => S.guests.length > 1 && $(q);         // 店里有两位客人才用得上的
+const TOUR = [                           // [记号, 指着哪里, 名字, 说什么]
+  ['say', () => $('#form'), '跟客人说话', '在这里打字，按回车说出口。前面说过什么，点「回看」。'],
+  ['guest', two('.guest:not(.on)'), '换一位客人', '店里有两位客人了。点谁，就是跟谁说话。'],
+  ['quiet', two('#quietly'), '小声说', '先点它再说话，只有你面前这位听得见。不点的话，旁边那位也会听到。'],
+  ['kitchen', two('#kitchen'), '去后厨', '你走开一会儿，他们可能会自己聊起来，你在后厨听得到。'],
+  ['others', two('#h-others'), '照片墙', '两位客人怎么看对方。'],
+  ['menu', () => $('#h-menu'), '菜单', '点一块木牌，把那道菜端给客人。没点的也可以送。'],
+  ['diary', () => $('#h-diary'), '日记本', '客人脑子里记着的事。刚才那句话让他们想起了什么，也在里面。'],
+  ['trust', () => $('#h-trust'), '灯笼', '客人有多信你。亮得越多，愿意跟你说的越多。'],
+  ['view', () => $('#h-view'), '招财猫', '客人没说出口的话：他们觉得你是个什么样的人。'],
+  ['brain', () => $('#h-brain'), '调料瓶', '四瓶是四层记忆。同一句话，看看记性不同的时候，客人会怎么回答。'],
+  ['scene', () => $('#h-scene'), '挂历', '今天是第几晚，客人来过几次，桌上有什么。'],
+  ['close', () => $('#h-close'), '打烊', '今晚到这儿就点它。客人回去会想想今晚的事，下次来还记得。'],
+  ['exit', () => $('#exit'), '回到门口', '想歇一会儿就点它，聊到哪儿都会存着。'],
 ];
 let steps = [], stepAt = 0;
 const seen = () => (localStorage.getItem('seen') || '').split(' ').filter(Boolean);
@@ -474,19 +481,6 @@ function step(n) {
   $('#tnext').focus({ preventScroll: true });
 }
 function endTour() { seeAll(); $('#tour').hidden = true; moved(); $('#text').focus({ preventScroll: true }); }
-
-// 鼠标停在能点的东西上，写出它是什么
-document.addEventListener('pointerover', e => {
-  const t = e.target.closest?.('.hot,.guest'), box = $('#label'); box.hidden = true;
-  if (!t || e.pointerType === 'touch' || S?.closed && t.matches('.guest')) return;
-  const dishTag = e.target.closest('.tag[data-dish]');
-  const words = t.matches('.guest') ? (t.dataset.key === cur ? '' : `点一下，跟${S.guests.find(g => g.key === t.dataset.key)?.name}说话`) : dishTag ? `端上${dishTag.dataset.dish}` : t.getAttribute('aria-label');
-  if (!words) return;
-  box.textContent = words; box.hidden = false;
-  const b = $('#stage').getBoundingClientRect(), r = (dishTag || t).getBoundingClientRect(), low = r.top - b.top > b.height / 2;
-  box.style.left = Math.max(4, Math.min(b.width - box.offsetWidth - 4, r.left - b.left + r.width / 2 - box.offsetWidth / 2)) + 'px';
-  box.style.top = (low ? r.top - b.top - box.offsetHeight - 4 : Math.min(r.bottom - b.top + 6, b.height - box.offsetHeight)) + 'px';
-});
 
 // 打到一半的字：刷新、断线都还在
 function draft() { sessionStorage.setItem('draft', $('#text').value); }
