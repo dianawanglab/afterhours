@@ -244,7 +244,7 @@ const PANELS = {
     const recent = S.closed ? 0 : Math.min(5, mine().length);
     const now = [...(picked[cur] || [])].sort((a, b) => b.total - a.total);
     open('diary', `<div class="page"><h2>刚才想起来的</h2>${now.length ? `<p class="hint">听见你那句话，${ta()}从 ${G().diary.length} 条日记里想起了这 ${now.length} 条。三样加起来分高的先想起来，满分 3 分。</p>` + now.map(m => `<div class="mem"><div class="top"><span>第 ${m.night} 晚：${esc(m.text)}</span><b>${m.total.toFixed(2)}</b></div><div class="sum"><i style="width:${m.total / 3 * 100}%"></i></div><div class="bars">${bar('新近', m.recency, '#3d5560')}${bar('重要', m.importance, '#cf5a2e')}${bar('相关', m.relevance, '#d99a2b')}</div></div>`).join('') : `<p class="hint">还没有。跟${ta()}多聊几句，再回来看。</p>`}</div>
-    <div class="page"><h2>${esc(G().name)}的日记</h2>${nights.length > 1 ? '<p class="hint">墨水越淡，忘得越多。重要的事淡得慢。</p>' : ''}${nights.length ? '' : `<p class="hint">还是空的。刚说的话${ta()}都记得原话；聊得久了，或者打烊以后，才写成日记。标着「旁听」的，是坐在旁边听见的；标着「闲聊」的，是你去后厨时客人自己聊的；标着「白天」的，是${ta()}来店里之前自己碰上的事。</p>`}${recent ? `<p class="hint">最近 ${recent} 个来回，${ta()}记得的是原话，点对话框里的「回看」能看到。超过 5 个来回，最早的就会写进日记；打烊时，剩下的一起写。</p>` : ''}${nights.map(n => `<h3>第 ${n} 晚</h3>` + G().diary.filter(e => e.night === n).map(e => `<p class="ent${hit.has(e.night + e.text) ? ' hit' : ''}" style="--ink-left:${ink(e.clear)}"><span>${ear(e)}${esc(e.text)}</span><em>重要 ${e.importance ?? '？'}<small>新近 ${Math.min(1, e.clear).toFixed(2)}</small></em></p>`).join('')).join('')}</div>`);
+    <div class="page"><h2>${esc(G().name)}的日记</h2>${nights.length > 1 ? '<p class="hint">墨水越淡，忘得越多。重要的事淡得慢。</p>' : ''}${nights.length ? '' : `<p class="hint">还是空的。刚说的话${ta()}都记得原话；聊得久了，或者打烊以后，才变成这里的一条条记忆。标着「旁听」的，是坐在旁边听见的；标着「闲聊」的，是你去后厨时客人自己聊的；标着「白天」的，是${ta()}来店里之前自己碰上的事。</p>`}${recent ? `<p class="hint">最近 ${recent} 个来回，${ta()}记得的是原话，点对话框里的「回看」能看到。超过 5 个来回，最早的就会记到这里；打烊时，剩下的一起记。</p>` : ''}${nights.map(n => `<h3>第 ${n} 晚</h3>` + G().diary.filter(e => e.night === n).map(e => `<p class="ent${hit.has(e.night + e.text) ? ' hit' : ''}" style="--ink-left:${ink(e.clear)}"><span>${ear(e)}${esc(e.text)}</span><em>重要 ${e.importance ?? '？'}<small>新近 ${Math.min(1, e.clear).toFixed(2)}</small></em></p>`).join('')).join('')}</div>`);
   },
   trust() {
     open('trust', `<h2>${esc(G().name)}信你几分</h2><p class="hint">灯笼亮得越多，${ta()}<b>愿意跟你说的越多</b>。做到${ta()}看重的事就加，踩到底线就减，每晚打烊后最多变一盏。你们见过 ${G().met} 次，现在最多能亮 ${G().ceiling} 盏。</p>
@@ -285,7 +285,7 @@ const PANELS = {
       ['检索', 'Memory Retrieval', '听到你的话，只想起最该想起的事。', '每条日记按新近、重要、相关三项打分，取总分最高的 8 条。'],
       ['反思', 'Reflection', '打烊后琢磨你是个什么样的人。', 'AI 从日记里总结对你的看法，每句都要有依据；信任升降由代码计算。'],
     ];
-    open('brain', `<h2>四味调料，四层记忆</h2><p>同一句话，用不同层的记忆各答一次，不写进日记。每一层都建立在前一层上。</p><div class="row"><input id="ask" maxlength="300" aria-label="想问${ta()}的话" value="${esc(last)}" placeholder="写一句想问${ta()}的话"><button class="btn" id="all" type="button">四味都尝</button></div>
+    open('brain', `<h2>四味调料，四层记忆</h2><p>同一句话，用不同层的记忆各答一次，客人不会记住。每一层都建立在前一层上。</p><div class="row"><input id="ask" maxlength="300" aria-label="想问${ta()}的话" value="${esc(last)}" placeholder="写一句想问${ta()}的话"><button class="btn" id="all" type="button">四味都尝</button></div>
     <div class="jars">${JARS.map((j, i) => `<article><svg viewBox="-12 -34 72 122" aria-hidden="true">${jar(j, i).replace(/translate\(\d+ 0\)/, 'translate(0 0)')}</svg><h3><small>第 ${i + 1} 层</small>${add[i][0]}<small>${add[i][1]}</small></h3><p class="gist">${add[i][2]}</p><p class="add">${add[i][3]}</p><p class="ans" id="ans${i + 1}" aria-live="polite"></p><button class="btn quiet" type="button" data-layer="${i + 1}">尝一口</button></article>`).join('')}</div>`);
   },
   log() {
@@ -299,7 +299,7 @@ const PANELS = {
   },
   close() {
     if (S.closed) return;
-    open('ask', `<h2>今晚就到这儿？</h2><p>打烊以后，客人会把今晚的事写进日记，再想想你这个人。</p><div class="row"><button class="btn" id="yes" type="button">打烊</button><button class="btn quiet" id="no" type="button">再坐一会儿</button></div>`);
+    open('ask', `<h2>今晚就到这儿？</h2><p>打烊以后，客人会记住今晚的事，再想想你这个人。</p><div class="row"><button class="btn" id="yes" type="button">打烊</button><button class="btn quiet" id="no" type="button">再坐一会儿</button></div>`);
   },
 };
 function order(name) {
@@ -327,7 +327,7 @@ async function closeShop() {
   let gotState = null;
   const handle = e => {
     if (e.kind === '日记') { $('#pages').insertAdjacentHTML('beforeend', `<li>${S.guests.length > 1 ? esc(S.guests.find(g => g.key === e.who)?.name) + '：' : ''}${esc(e.text)}<em>${e.heard ? '旁听，' : e.with ? '闲聊，' : ''}重要 ${e.importance ?? '？'}</em></li>`); $('.sheet').scrollTop = 1e6; }
-    if (e.kind === '反思中') $('#now').textContent = '日记写完了。睡前，又想了想你这个人……（要等一小会儿）';
+    if (e.kind === '反思中') $('#now').textContent = '今晚的事都记住了。睡前，又想了想你这个人……（要等一小会儿）';
     if (e.kind === '反思') {
       const c = e.change, say = e.new?.看法.filter(x => Array.isArray(x.根据)).map(x => `<p>${esc(x.一句)}</p>`).join('') || '<p>今晚没有改主意。</p>';
       $('#end').insertAdjacentHTML('beforeend', `<h3>${esc(S.guests.find(g => g.key === e.who).name)}心里的话</h3>${say}${c ? `<div class="res"><b>灯笼：${c.信任[0]} 盏 → ${c.信任[1]} 盏</b>${c.老板做的事.map(d => `<p>${esc(d.对上哪一条 || d.类别)}：${esc(d.事)}</p>`).join('')}${c.信任[0] === c.信任[1] && c.信任[1] === c.上限 && c.老板做的事.length ? '<p>见面的次数还不够多，再来几晚才会亮下一盏。</p>' : ''}</div>` : ''}`);
@@ -440,19 +440,18 @@ function door() {
 }
 // ---- 开头的介绍和按键引导：第一晚自己出来，以后点「怎么玩」再看 ----
 function hello() {
-  open('hello', `<h2>第一晚</h2><p>你刚接手街角这家小馆，店不大，里外都是你一个人。会推门进来的，多半是下班很晚的人。他们还不认识你。</p>
-    <p>招呼他们，端点吃的，随便聊聊。<b>你说过的话、端过的菜，他们会写进自己的日记</b>，下次来还记得。</p><p>你叫什么、以前是做什么的，都由你自己决定。</p>
+  open('hello', `<h2>第一晚</h2><p>晚上十一点，你的小馆刚开门。</p><p>你是新来的老板，客人还不认识你。</p><p>放松下来，给他们做点吃的，陪他们说说话吧！</p>
     <div class="row"><button class="btn" id="start1" type="button">看看怎么玩</button><button class="btn quiet" id="start2" type="button">直接开门</button></div>`);
 }
 const two = q => () => S.guests.length > 1 && $(q);         // 店里有两位客人才用得上的
 const TOUR = [                           // [记号, 指着哪里, 名字, 说什么]
   ['say', () => $('#form'), '跟客人说话', '在这里打字，按回车说出口。前面说过什么，点「回看」。'],
-  ['guest', two('.guest:not(.on)'), '换一位客人', '店里有两位客人了。点谁，就是跟谁说话。'],
-  ['quiet', two('#quietly'), '小声说', '先点它再说话，只有你面前这位听得见。不点的话，旁边那位也会听到。'],
-  ['kitchen', two('#kitchen'), '去后厨', '你走开一会儿，他们可能会自己聊起来，你在后厨听得到。'],
-  ['others', two('#h-others'), '照片墙', '两位客人怎么看对方。'],
+  ['guest', two('.guest:not(.on)'), '换一位客人', '店里不止一位客人了。点谁，就是跟谁说话。'],
+  ['quiet', two('#quietly'), '小声说', '先点它再说话，只有你面前这位听得见。不点的话，旁边的其他客人也会听到。'],
+  ['kitchen', two('#kitchen'), '去后厨', '你去后厨忙的时候，客人们可能会自己聊起来，你听得到。'],
+  ['others', two('#h-others'), '照片墙', '客人之间怎么看对方。'],
   ['menu', () => $('#h-menu'), '菜单', '点一块木牌，把那道菜端给客人。没点的也可以送。'],
-  ['diary', () => $('#h-diary'), '日记本', '客人脑子里记着的事。刚才那句话让他们想起了什么，也在里面。'],
+  ['diary', () => $('#h-diary'), '日记本', '客人的记忆。你刚才那句话让他们想起了什么，也在里面。'],
   ['trust', () => $('#h-trust'), '灯笼', '客人有多信你。亮得越多，愿意跟你说的越多。'],
   ['view', () => $('#h-view'), '招财猫', '客人没说出口的话：他们觉得你是个什么样的人。'],
   ['brain', () => $('#h-brain'), '调料瓶', '四瓶是四层记忆。同一句话，看看记性不同的时候，客人会怎么回答。'],
